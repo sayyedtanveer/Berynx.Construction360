@@ -1,5 +1,6 @@
 import { Component, Input, Output, EventEmitter, ContentChild, TemplateRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { IconComponent } from '../icon.component';
 
 export interface TableColumn {
   key: string;
@@ -11,29 +12,30 @@ export interface TableColumn {
 
 @Component({
   selector: 'app-data-table',
-  imports: [CommonModule],
+  imports: [CommonModule, IconComponent],
   template: `
     <div class="table-container">
-      <div class="table-wrapper">
-        <table class="data-table">
+      <div class="table-wrapper" tabindex="0" role="region" [attr.aria-label]="label">
+        <table class="data-table" [attr.aria-busy]="loading">
           <thead>
             <tr>
               @for (column of columns; track column.key) {
                 <th
+                  scope="col"
                   [style.width]="column.width"
                   [class.text-center]="column.align === 'center'"
                   [class.text-right]="column.align === 'right'"
-                  [class.sortable]="column.sortable"
-                  (click)="column.sortable && onSort(column.key)"
+                  [attr.aria-sort]="column.sortable && sortKey === column.key
+                    ? (sortDirection === 'asc' ? 'ascending' : 'descending') : null"
                 >
-                  <div class="th-content">
-                    <span>{{ column.label }}</span>
-                    @if (column.sortable && sortKey === column.key) {
-                      <span class="sort-icon" aria-hidden="true">
-                        {{ sortDirection === 'asc' ? '↑' : '↓' }}
-                      </span>
-                    }
-                  </div>
+                  @if (column.sortable) {
+                    <button type="button" class="sort-button" (click)="onSort(column.key)">
+                      <span>{{ column.label }}</span>
+                      <span class="sort-icon" aria-hidden="true">{{ sortKey === column.key ? (sortDirection === 'asc' ? '↑' : '↓') : '↕' }}</span>
+                    </button>
+                  } @else {
+                    {{ column.label }}
+                  }
                 </th>
               }
             </tr>
@@ -52,7 +54,7 @@ export interface TableColumn {
               <tr>
                 <td [attr.colspan]="columns.length" class="empty-cell">
                   <div class="empty-state">
-                    <span class="empty-icon" aria-hidden="true">📋</span>
+                    <app-icon class="empty-icon" name="clipboard" />
                     <p class="empty-title">{{ emptyTitle }}</p>
                     <p class="empty-message">{{ emptyMessage }}</p>
                   </div>
@@ -63,7 +65,9 @@ export interface TableColumn {
                 <tr
                   [class.clickable]="rowClickable"
                   [class.selected]="isSelected(row)"
+                  [attr.tabindex]="rowClickable ? 0 : null"
                   (click)="onRowClick(row)"
+                  (keydown.enter)="$event.target === $event.currentTarget && onRowClick(row)"
                 >
                   <ng-container *ngTemplateOutlet="rowTemplate || defaultRow; context: { $implicit: row, index: i }" />
                 </tr>
@@ -152,18 +156,19 @@ export interface TableColumn {
       height: var(--height-table-row);
     }
 
-    .th-content {
-      display: flex;
+    .sort-button {
+      display: inline-flex;
       align-items: center;
       gap: var(--space-1);
+      min-block-size: var(--space-8);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
     }
 
-    .sortable {
-      cursor: pointer;
-      transition: color var(--transition-fast);
-    }
-
-    .sortable:hover {
+    .sort-button:hover {
       color: var(--text-heading);
     }
 
@@ -202,6 +207,7 @@ export interface TableColumn {
 
     .text-right {
       text-align: right;
+      font-variant-numeric: tabular-nums;
     }
 
     .loading-cell,
@@ -315,6 +321,7 @@ export interface TableColumn {
   `,
 })
 export class DataTableComponent {
+  @Input() label = 'Results table';
   @Input() columns: TableColumn[] = [];
   @Input() data: any[] = [];
   @Input() loading = false;

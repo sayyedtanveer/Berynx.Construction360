@@ -3,37 +3,64 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiClient } from '../../core/api/api-client.service';
 
+interface ExpenseCategory {
+  categoryId: string;
+  name: string;
+  type: string;
+  approvalThreshold: number | null;
+}
+
 @Component({
   selector: 'app-m14-page',
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <main class="workspace">
-      <header class="page-head"><div><p class="eyebrow">FINANCE · M14 COST CAPTURE</p><h1>Expenses</h1>
-        <p class="muted">Direct and indirect cost records, with M02 approval and M12 posting where configured.</p></div>
+    <main class="workspace workroom">
+      <header class="page-head"><div><h1>Expenses</h1>
+        <p class="muted">Record direct and indirect expenses with the configured approvals and accounting controls.</p></div>
         <button class="secondary" type="button" (click)="load()">Refresh</button></header>
       <p class="notice">Attachment upload, reimbursements, petty cash, recurring costs, ITC/RCM, TDS and other-income workflows are not yet wired. Use this page only for supported non-RCM expense records.</p>
       <p class="error" role="alert" *ngIf="error()">{{ error() }}</p><p class="success" role="status" *ngIf="notice()">{{ notice() }}</p>
-      <section class="panel"><p class="eyebrow">TENANT CONFIGURATION</p><h2>Expense category</h2>
+      <details class="panel"><summary>Configure expense category</summary>
         <div class="form compact">
           <label>Name<input [(ngModel)]="categoryDraft.name"></label>
           <label>Type<select [(ngModel)]="categoryDraft.type"><option>Direct</option><option>Indirect</option><option>Capital</option><option>Other income</option></select></label>
-          <label>Approval threshold<input type="number" min="0" step="0.01" [(ngModel)]="categoryDraft.approvalThreshold"></label>
+          <div class="approval-field">
+            <label for="expense-category-threshold">Approval threshold (optional)</label>
+            <input id="expense-category-threshold" type="number" min="0" step="0.01" [(ngModel)]="categoryDraft.approvalThreshold" aria-describedby="expense-category-threshold-help">
+            <span id="expense-category-threshold-help" class="muted">Leave blank to skip amount-based approval for this category. Set zero to require approval for every positive expense.</span>
+          </div>
           <label>Expense ledger code<input [(ngModel)]="categoryDraft.expenseLedgerCode"></label>
         </div>
         <button class="secondary" type="button" (click)="createCategory()">Add category</button>
-      </section>
+      </details>
       <section class="panel">
-        <p class="eyebrow">QUICK CAPTURE</p><h2>New expense</h2>
-        <div class="form">
+        <h2>New expense</h2>
+        <fieldset class="form form-grouping"><legend>Expense and payment</legend>
           <label>Date<input type="date" [(ngModel)]="draft.expenseDate"></label>
-          <label>Category<select [(ngModel)]="draft.categoryId"><option value="">Choose category</option>
-            <option *ngFor="let category of categories()" [value]="category.categoryId">{{ category.name }} · {{ category.type }}</option>
-          </select></label>
+          <div class="approval-field">
+            <label for="expense-category">Category</label>
+            <select id="expense-category" [(ngModel)]="draft.categoryId" aria-describedby="expense-approval-guidance"><option value="">Choose category</option>
+              <option *ngFor="let category of categories()" [value]="category.categoryId">{{ category.name }} · {{ category.type }}</option>
+            </select>
+            <span id="expense-approval-guidance" class="muted" aria-live="polite">
+              @if (selectedCategory; as category) {
+                @if (category.approvalThreshold === null) {
+                  This category has no amount-based approval threshold.
+                } @else {
+                  Expenses above {{ category.approvalThreshold | currency: 'INR' }} require approval from a separate authorized user for the selected branch.
+                  A Company Admin can set up the matching rule and approver in Approval rules.
+                }
+              }
+            </span>
+          </div>
           <label>Amount<input type="number" min="0.01" step="0.01" [(ngModel)]="draft.amount"></label>
           <label>Paid from ledger<input [(ngModel)]="draft.paidFromLedgerCode" placeholder="Configured ledger code"></label>
           <label class="wide">Description<input [(ngModel)]="draft.description"></label>
           <label>Branch ID<input [(ngModel)]="draft.branchId"></label>
+          </fieldset>
+        <details class="expense-options"><summary>Supplier, tax and linked records</summary>
+        <div class="form">
           <label>Supplier bill number<input [(ngModel)]="draft.supplierBillNumber"></label>
           <label>Supplier GSTIN<input [(ngModel)]="draft.supplierGstin"></label>
           <label>GST amount<input type="number" min="0" step="0.01" [(ngModel)]="draft.gstAmount"></label>
@@ -42,9 +69,10 @@ import { ApiClient } from '../../core/api/api-client.service';
           <label>Site ID<input [(ngModel)]="draft.siteId"></label><label>Sales order ID<input [(ngModel)]="draft.salesOrderId"></label>
           <label>Trip ID<input [(ngModel)]="draft.tripId"></label><label>Attachment reference<input [(ngModel)]="draft.attachmentReference"></label>
         </div>
-        <button class="primary" type="button" [disabled]="saving()" (click)="create()">Save expense</button>
+        </details>
+        <button class="primary" type="button" [disabled]="saving()" (click)="create()">{{ saving() ? 'Saving…' : 'Save expense' }}</button>
       </section>
-      <section class="panel"><p class="eyebrow">EXPENSE REGISTER</p><h2>Recent expenses</h2>
+      <section class="panel"><h2>Recent expenses</h2>
         <p class="empty" *ngIf="!expenses().length">No expense records found in your permitted branch scope.</p>
         <div class="row" *ngFor="let expense of expenses()">
           <div><strong>{{ expense.description }}</strong><small>{{ expense.name }} · {{ expense.expenseDate | date:'mediumDate' }} · {{ expense.type }}</small>
@@ -58,31 +86,32 @@ import { ApiClient } from '../../core/api/api-client.service';
     </main>
   `,
   styles: [`
-    .workspace{padding:28px 32px;max-width:1450px;margin:auto;color:var(--ink,#292723)}.page-head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
-    .eyebrow{font-size:11px;letter-spacing:.12em;color:var(--copper,#a65d3b);font-weight:700}h1{font-size:30px;margin:4px 0}.muted,small{color:#77736c}small{display:block;margin-top:4px}
-    .panel{background:#fff;border:1px solid #e3ded6;border-radius:8px;padding:18px;margin:14px 0}.notice{background:#f0e8de;border-radius:6px;padding:12px;line-height:1.5;font-size:13px}
-    .error{color:#a3342a}.success{color:#24734f}.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
-    label{font-size:12px;color:#57524a;display:flex;flex-direction:column;gap:5px}input,select{font:inherit;padding:9px;border:1px solid #d7d1c8;border-radius:6px;min-width:0}.wide{grid-column:span 2}
-    .check{flex-direction:row;align-items:center}.check input{min-width:auto}.primary,.secondary{border:0;border-radius:6px;padding:9px 13px;cursor:pointer}
-    .primary{background:#a65d3b;color:#fff}.secondary{background:#eee9e1;color:#39352f}.row{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:12px 0;border-bottom:1px solid #eee9e1}
-    .right{display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.chip{background:#eee9e1;border-radius:20px;padding:4px 9px;font-size:11px}.empty{color:#77736c;padding:12px}
-    @media(max-width:760px){.workspace{padding:18px 14px}.form{grid-template-columns:repeat(2,minmax(0,1fr))}.row{align-items:flex-start}.right{flex-direction:column}}
+    .workspace{color:var(--ink,#292723)}.page-head{display:flex;justify-content:space-between;gap:var(--space-4);align-items:flex-start}
+    .eyebrow{font-size:var(--font-size-xs);letter-spacing:.12em;color:var(--brand);font-weight:700}h1{font-size:var(--font-page-title);margin:var(--space-1) 0}.muted,small{color:var(--text-secondary)}small{display:block;margin-top:var(--space-1)}
+    .panel{background:var(--surface-raised);border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:var(--space-4);margin:var(--space-3) 0}.notice{background:var(--info-light);border-radius:var(--radius-md);padding:var(--space-3);line-height:1.5;font-size:var(--font-size-sm)}
+    .error{color:var(--danger)}.success{color:var(--success)}.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3);margin-bottom:var(--space-4)}
+    label{font-size:var(--font-size-xs);color:var(--text-primary);display:flex;flex-direction:column;gap:5px}input,select{font:inherit;padding:var(--space-2);border:1px solid var(--control-border);border-radius:var(--radius-md);min-width:0}.wide{grid-column:span 2}
+    .approval-field{display:flex;flex-direction:column;gap:5px;font-size:var(--font-size-xs)}
+    .check{flex-direction:row;align-items:center}.check input{min-width:auto}.primary,.secondary{border:0;border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);cursor:pointer}
+    .primary{background:var(--copper-action);color:var(--text-inverse)}.secondary{background:var(--surface-hover);color:var(--text-primary)}.row{display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--border-default)}
+    summary{cursor:pointer;padding-block:var(--space-2);font-weight:var(--font-weight-semibold)}.expense-options{margin-block:var(--space-3)}.right{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;justify-content:flex-end}.chip{background:var(--surface-hover);border-radius:var(--radius-md);padding:var(--space-1) var(--space-2);font-size:var(--font-size-xs)}.empty{color:var(--text-secondary);padding:var(--space-3)}
+    @media(max-width:760px){.workspace{}.form{grid-template-columns:repeat(2,minmax(0,1fr))}.row{align-items:flex-start}.right{flex-direction:column}}
   `],
 })
 export class M14Page implements OnInit {
   private readonly api = inject(ApiClient);
-  readonly categories = signal<any[]>([]);
+  readonly categories = signal<ExpenseCategory[]>([]);
   readonly expenses = signal<any[]>([]);
   readonly error = signal('');
   readonly notice = signal('');
   readonly saving = signal(false);
   draft: any = this.newDraft();
-  categoryDraft: any = { name: '', type: 'Direct', approvalThreshold: '', expenseLedgerCode: '' };
+  categoryDraft = { name: '', type: 'Direct', approvalThreshold: null as number | null, expenseLedgerCode: '' };
 
   ngOnInit(): void { this.load(); }
 
   load(): void {
-    this.api.get<any[]>('/m14/categories').subscribe({
+    this.api.get<ExpenseCategory[]>('/m14/categories').subscribe({
       next: (data) => this.categories.set(data),
       error: () => this.error.set('Expense categories are unavailable. Configure M14 categories and permissions.'),
     });
@@ -92,15 +121,15 @@ export class M14Page implements OnInit {
     });
   }
 
+  get selectedCategory(): ExpenseCategory | undefined {
+    return this.categories().find((category) => category.categoryId === this.draft.categoryId);
+  }
+
   createCategory(): void {
-    const body = {
-      ...this.categoryDraft,
-      approvalThreshold: this.categoryDraft.approvalThreshold === '' ? null : Number(this.categoryDraft.approvalThreshold),
-    };
-    this.api.post<any, any>('/m14/categories', body).subscribe({
+    this.api.post('/m14/categories', this.categoryDraft).subscribe({
       next: () => {
         this.notice.set('Expense category added.');
-        this.categoryDraft = { name: '', type: 'Direct', approvalThreshold: '', expenseLedgerCode: '' };
+        this.categoryDraft = { name: '', type: 'Direct', approvalThreshold: null, expenseLedgerCode: '' };
         this.load();
       },
       error: (error) => this.error.set(error?.error?.detail ?? 'Category creation requires M14 category-management permission and a configured ledger.'),
@@ -108,6 +137,7 @@ export class M14Page implements OnInit {
   }
 
   create(): void {
+    if (this.saving()) return;
     if (!this.draft.categoryId || !this.draft.branchId || !this.draft.amount || !this.draft.description) {
       this.error.set('Category, branch, amount and description are required.'); return;
     }

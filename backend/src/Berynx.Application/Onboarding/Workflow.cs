@@ -13,6 +13,7 @@ public record Command(long Version, JsonElement Data);
 public record Provision(Guid RequestId, string Name, string Plan, string AdminEmail, string[] Modules, Limits Limits);
 public static class Workflow
 {
+    public const string DefaultNumberingPattern = "{FY}/{SEQ:4}";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public static T Read<T>(this JsonElement data) => data.Deserialize<T>(Json) ?? throw new ValidationException("Missing form data.");
     public static void Require(bool ok, string message)
@@ -38,9 +39,7 @@ public static class Workflow
                 Require(l.Branches.Length > 0 && l.Branches.DistinctBy(b => b.Id).Count() == l.Branches.Length && l.Branches.All(b => b.Id != Guid.Empty && gs.Contains(b.Gstin) && Filled(b.Name, b.Address)), "Each branch needs a name, address and registration.");
                 var ids = l.Branches.Select(b => b.Id).ToHashSet();
                 Require(l.Plants.DistinctBy(p => p.Id).Count() == l.Plants.Length && l.Plants.All(p => p.Id != Guid.Empty && ids.Contains(p.BranchId) && Filled(p.Name, p.Address)) && s.Series.All(x => ids.Contains(x.BranchId)), "Check plant and numbering branch assignments.");
-                foreach (var branch in l.Branches.Where(b => s.Branches.All(old => old.Id != b.Id)))
-                    foreach (var template in s.NumberingDefaults)
-                        s.Series.Add(new(branch.Id, template.Key, "", "", template.Value));
+                AddDefaultSeries(s, l.Branches);
                 s.Registrations = gs;
                 s.Branches = [..l.Branches];
                 s.Plants = [..l.Plants];
@@ -89,6 +88,31 @@ public static class Workflow
         }
 
         s.Steps.Add(step);
+    }
+
+    private static void AddDefaultSeries(Setup setup, Branch[] branches)
+    {
+        var branchCodes = setup.Series.Select(series => series.BranchCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var nextBranchNumber = setup.Branches.Count + 1;
+        foreach (var branch in branches.Where(branch => setup.Branches.All(existing => existing.Id != branch.Id)))
+        {
+            var additionalBranch = nextBranchNumber > 1;
+            string branchCode;
+            do
+            {
+                branchCode = FormattableString.Invariant($"B{nextBranchNumber}");
+                nextBranchNumber++;
+            } while (!branchCodes.Add(branchCode));
+
+            foreach (var template in setup.NumberingDefaults)
+            {
+                var pattern = additionalBranch && template.Value == DefaultNumberingPattern
+                    ? "{BRANCH}/" + DefaultNumberingPattern
+                    : template.Value;
+                var code = pattern.Contains("{BRANCH}", StringComparison.Ordinal) ? branchCode : "";
+                setup.Series.Add(new Series(branch.Id, template.Key, "", code, pattern));
+            }
+        }
     }
 
     private static bool SeriesReady(Setup s)

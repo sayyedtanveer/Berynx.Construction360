@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "licenceHistoryRecovery": true,
+      "licenceFocus": true,
+      "payablesModalAndSource": true,
+      "purchaseTaxEvidence": true
+    },
+    {
+      "width": 390,
+      "licenceHistoryRecovery": true,
+      "licenceFocus": true,
+      "payablesModalAndSource": true,
+      "purchaseTaxEvidence": true
+    }
+  ],
+  "issues": [],
+  "fixtureApi": true
+}

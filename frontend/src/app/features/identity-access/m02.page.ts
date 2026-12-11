@@ -1,8 +1,10 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, inject, Injector, OnInit, signal, viewChild, ElementRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { linkedRecordId } from '../../core/layout/linked-record';
+import { moduleDisplayName, moduleRoutes, permissionWords } from '../../core/layout/navigation-catalogue';
 import { ApiClient } from '../../core/api/api-client.service';
 import { AuthSessionService } from '../../core/auth/auth-session.service';
 
@@ -130,9 +132,12 @@ interface AuditEvent {
 })
 export class M02Page implements OnInit {
   private readonly api = inject(ApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authSession = inject(AuthSessionService);
+  private readonly injector = inject(Injector);
+  private readonly roleNameInput = viewChild<ElementRef<HTMLInputElement>>('roleNameInput');
   readonly screen = this.route.snapshot.data['screen'] as Screen;
   readonly screenTitles: Record<Screen, string> = {
     mfa: 'Multi-factor authentication',
@@ -165,9 +170,27 @@ export class M02Page implements OnInit {
   selectedRole: RoleRow | null = null;
   selectedRule: ApprovalRuleRow | null = null;
   selectedPermissions = new Set<string>();
+  permissionSearch = '';
+  confirmingRoleDelete = false;
   userForm = { displayName: '', email: '', mobile: '' };
   roleAssignments: Array<{ roleKey: string; scopeType: string; scopeId: string }> = [];
   editingUser: UserRow | null = null;
+  accessPreview: { displayName: string; permissions: string[]; modules: string[]; scopeTypes: string[] } | null = null;
+
+  previewUserAccess(user: UserRow): void {
+    this.accessPreview = null;
+    this.run(this.api.get<NonNullable<M02Page['accessPreview']>>(`m02/users/${user.userId}/effective-access`),
+      result => { this.accessPreview = result; });
+  }
+
+  get previewModuleScreens(): string[] {
+    const preview = this.accessPreview;
+    if (!preview) return [];
+    return moduleRoutes.filter(item => item.module && preview.modules.includes(item.module)
+      && (!item.permission || preview.permissions.includes(item.permission) ||
+        (!!item.alternatePermission && preview.permissions.includes(item.alternatePermission)))
+      && (item.additionalPermissions ?? []).every(code => preview.permissions.includes(code))).map(item => item.label);
+  }
   roleForm = { name: '', description: '' };
   ruleForm = {
     name: '',
@@ -198,7 +221,13 @@ export class M02Page implements OnInit {
 
   ngOnInit(): void {
     if (this.screen === 'users') this.loadUsers();
-    if (this.screen === 'roles') this.loadRoles();
+    if (this.screen === 'roles') {
+      this.loadRoles();
+      this.api.get<{ permissions: string[] }>('m02/context').subscribe({
+        next: context => this.userPermissions.set(new Set(context.permissions)),
+        error: () => this.userPermissions.set(new Set()),
+      });
+    }
     if (this.screen === 'approval-rules') this.loadRules();
     if (this.screen === 'approvals') this.loadApprovals();
     if (this.screen === 'profile') this.loadProfile();
@@ -206,12 +235,23 @@ export class M02Page implements OnInit {
     if (this.screen === 'security') this.loadSecurityPolicy();
   }
 
-  get permissionModules(): string[] {
-    return [...new Set(this.permissions.map((permission) => permission.module))].sort();
+  get permissionGroups() {
+    const groups = new Map<string, { code: string; label: string }[]>();
+    const query = this.permissionSearch.trim().toLowerCase();
+    for (const permission of this.permissions) {
+      const name = moduleDisplayName(permission.module);
+      const label = permission.description?.trim() || permissionWords(permission.action);
+      if (query && !`${name} ${label} ${permission.permissionCode}`.toLowerCase().includes(query)) continue;
+      const rows = groups.get(name) ?? [];
+      rows.push({ code: permission.permissionCode, label });
+      groups.set(name, rows);
+    }
+    return Array.from(groups, ([name, rows]) => ({ name, rows }))
+      .sort((left, right) => left.name.localeCompare(right.name));
   }
 
-  permissionsFor(module: string): PermissionRow[] {
-    return this.permissions.filter((permission) => permission.module === module);
+  get canEditRole(): boolean {
+    return this.selectedRole ? !this.selectedRole.isSystem && this.can('roles.edit') : this.can('roles.create');
   }
 
   roleSummary(user: UserRow): string {
@@ -384,22 +424,40 @@ export class M02Page implements OnInit {
     });
   }
 
-  loadRoles(): void {
+  loadRoles(preferredRoleId = this.selectedRole?.roleId): void {
     this.run(this.api.get<{ roles: RoleRow[]; permissions: PermissionRow[] }>('m02/roles'), (data) => {
       this.roles = data.roles;
       this.permissions = data.permissions;
-      if (this.roles.length) this.selectRole(this.roles[0]);
+      const role = this.roles.find((item) => item.roleId === preferredRoleId) ?? this.roles[0];
+      if (role) this.selectRole(role);
+      else this.resetRoleForm();
     });
   }
 
   selectRole(role: RoleRow): void {
     this.selectedRole = role;
+    this.confirmingRoleDelete = false;
     this.roleForm = { name: role.name, description: role.description };
     this.selectedPermissions = new Set(role.permissionCodes);
   }
 
   startNewRole(): void {
+    this.resetRoleForm();
+    afterNextRender(() => this.roleNameInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  selectRoleId(roleId: string): void {
+    if (!roleId) {
+      this.startNewRole();
+      return;
+    }
+    const role = this.roles.find(candidate => candidate.roleId === roleId);
+    if (role) this.selectRole(role);
+  }
+
+  private resetRoleForm(): void {
     this.selectedRole = null;
+    this.confirmingRoleDelete = false;
     this.roleForm = { name: '', description: '' };
     this.selectedPermissions.clear();
   }
@@ -409,27 +467,34 @@ export class M02Page implements OnInit {
   }
 
   saveRole(): void {
-    const permissions = [...this.selectedPermissions];
-    if (this.selectedRole) {
-      this.run(this.api.put(`m02/roles/${this.selectedRole.roleId}`, {
-        ...this.roleForm, permissions, version: this.selectedRole.version,
-      }), () => { this.notice = 'Role permissions saved.'; this.loadRoles(); });
-    } else {
-      this.run(this.api.post('m02/roles', { ...this.roleForm, permissions, version: 0 }),
-        () => { this.notice = 'Role created.'; this.loadRoles(); });
-    }
+    if (!this.canEditRole || this.loading || !this.roleForm.name.trim()) return;
+    const selected = this.selectedRole;
+    const body = { ...this.roleForm, permissions: [...this.selectedPermissions], version: selected?.version ?? 0 };
+    const request = selected
+      ? this.api.put<{ roleId: string }, typeof body>(`m02/roles/${selected.roleId}`, body)
+      : this.api.post<{ roleId: string }, typeof body>('m02/roles', body);
+    this.run(request, (role) => {
+      this.loadRoles(role.roleId);
+      this.notice = selected ? 'Role permissions saved.' : 'Role created.';
+    });
   }
 
   cloneRole(role: RoleRow): void {
-    this.run(this.api.post(`m02/roles/${role.roleId}/clone`, {
+    this.run(this.api.post<{ roleId: string }, unknown>(`m02/roles/${role.roleId}/clone`, {
       name: `${role.name} copy`, description: role.description, permissions: role.permissionCodes,
       version: role.version,
-    }), () => { this.notice = 'Role cloned. Edit the clone to tailor permissions.'; this.loadRoles(); });
+    }), clone => {
+      this.loadRoles(clone.roleId);
+      this.notice = 'Role cloned.';
+    });
   }
 
   deleteRole(role: RoleRow): void {
-    this.run(this.api.delete(`m02/roles/${role.roleId}?version=${role.version}`),
-      () => { this.notice = 'Role deleted.'; this.loadRoles(); });
+    this.run(this.api.delete(`m02/roles/${role.roleId}?version=${role.version}`), () => {
+      this.confirmingRoleDelete = false;
+      this.loadRoles();
+      this.notice = 'Role deleted.';
+    });
   }
 
   loadRules(): void {
@@ -505,7 +570,11 @@ export class M02Page implements OnInit {
   loadApprovals(): void {
     this.loading = true;
     this.api.get<ApprovalRequestRow[]>('m02/approvals/inbox').subscribe({
-      next: (rows) => { this.approvals = rows; this.loading = false; },
+      next: (rows) => {
+        const record = linkedRecordId(this.route);
+        this.approvals = record ? rows.filter(x => x.requestId === record) : rows;
+        this.loading = false;
+      },
       error: (error) => this.fail(error),
     });
     this.api.get<UserRow[]>('m02/users').subscribe({
@@ -637,7 +706,11 @@ export class M02Page implements OnInit {
     this.error = '';
     this.notice = '';
     request.subscribe({
-      next: (result) => { this.loading = false; success(result); },
+      next: (result) => {
+        this.loading = false;
+        success(result);
+        this.changeDetector.markForCheck();
+      },
       error: (error) => this.fail(error),
     });
   }
@@ -647,7 +720,8 @@ export class M02Page implements OnInit {
     this.error = error instanceof HttpErrorResponse
       ? error.status === 401
         ? 'Sign-in failed. Check your email and password, or contact your tenant administrator.'
-        : error.error?.detail ?? 'The request could not be completed. Check access and try again.'
+        : error.error?.detail ?? error.error?.title ?? 'The request could not be completed. Check access and try again.'
       : 'The request could not be completed.';
+    this.changeDetector.markForCheck();
   }
 }

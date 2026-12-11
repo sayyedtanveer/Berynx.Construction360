@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { M03CreateInContextDrawerComponent } from '../masters/m03-create-in-context-drawer.component';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -58,6 +60,36 @@ describe('M04Page', () => {
       lines: [expect.objectContaining({ productId: 'product-1', quantity: 2, unitCode: 'BAG' })],
       idempotencyKey: expect.any(String),
     }));
+  });
+
+  it('creates and selects a customer, site and product without losing the enquiry draft', async () => {
+    const api = {
+      get: vi.fn((path: string) => of(path.includes('/m04/enquiries') ? { rows: [], total: 0 } : [])),
+      post: vi.fn((path: string, body: Record<string,unknown>) => of(path.endsWith('parties')
+        ? {partyId:'customer-new'} : path.endsWith('sites') ? {...body, siteId:'site-new'}
+        : {...body, productId:'product-new'})),
+    };
+    await TestBed.configureTestingModule({imports:[M04Page], providers:[provideRouter([]),{provide:ApiClient,useValue:api}]}).compileComponents();
+    const fixture = TestBed.createComponent(M04Page);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    page.openCreate();
+    page.draft.notes = 'Keep this delivery instruction';
+    for (const resource of ['customer','site','product'] as const) {
+      fixture.detectChanges();
+      const button = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+      button.find(b => b.textContent?.trim() === 'New ' + resource)!.click();
+      fixture.detectChanges();
+      const drawer = fixture.debugElement.query(By.directive(M03CreateInContextDrawerComponent)).componentInstance as M03CreateInContextDrawerComponent;
+      drawer.values = resource === 'customer' ? {legalName:'New customer', partyType:'Business',creditLimit:0,creditDays:0,creditPolicy:'Warn',creditStatus:'Active'}
+        : resource === 'site' ? {name:'New site',address:'Site address',city:'City',stateCode:'27'}
+        : {code:'ITEM',name:'New product',category:'Other',hsnCode:'1234',baseUnitCode:'EA',categoryAttributesJson:'{}'};
+      drawer.save();
+      fixture.detectChanges();
+    }
+    expect(page.draft).toMatchObject({customerPartyId:'customer-new',siteId:'site-new',productId:'product-new',unitCode:'EA',notes:'Keep this delivery instruction'});
+    expect(page.customers()[0].legalName).toBe('New customer');
+    expect(api.post).toHaveBeenCalledWith('/m03/sites',expect.objectContaining({customerPartyId:'customer-new'}));
   });
 
   it('reopens a lost enquiry only with an open stage and next-action date', async () => {

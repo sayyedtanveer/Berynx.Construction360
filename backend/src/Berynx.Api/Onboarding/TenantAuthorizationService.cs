@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Berynx.Application.Tenancy;
 using Berynx.Domain.IdentityAccess;
 using Berynx.Infrastructure.Persistence;
+using Berynx.Infrastructure.IdentityAccess;
 using Microsoft.EntityFrameworkCore;
 
 namespace Berynx.Api.Onboarding;
@@ -47,31 +48,15 @@ public sealed class TenantAuthorizationService(
 
     public async Task<bool> HasPermission(Guid userId, string permissionCode,
         CancellationToken cancellationToken = default) =>
-        await (
-            from user in db.Set<M02User>()
-            join assignment in db.Set<M02UserRole>()
-                on new { user.TenantId, user.UserId } equals new { assignment.TenantId, assignment.UserId }
-            join grant in db.Set<M02RolePermission>()
-                on new { assignment.TenantId, assignment.RoleId } equals new { grant.TenantId, grant.RoleId }
-            where user.UserId == userId && user.Status == "Active" &&
-                  user.TenantId == tenant.TenantId && grant.PermissionCode == permissionCode
-            select assignment.AssignmentId
-        ).AnyAsync(cancellationToken);
+        (await Scopes(userId, permissionCode, cancellationToken)).Count != 0;
 
     public async Task<IReadOnlyList<(string ScopeType, Guid? ScopeId)>> Scopes(
         Guid userId, string permissionCode, CancellationToken cancellationToken = default)
     {
-        var rows = await (
-            from user in db.Set<M02User>()
-            join assignment in db.Set<M02UserRole>()
-                on new { user.TenantId, user.UserId } equals new { assignment.TenantId, assignment.UserId }
-            join grant in db.Set<M02RolePermission>()
-                on new { assignment.TenantId, assignment.RoleId } equals new { grant.TenantId, grant.RoleId }
-            where user.UserId == userId && user.Status == "Active" &&
-                  user.TenantId == tenant.TenantId && grant.PermissionCode == permissionCode
-            select new { assignment.ScopeType, assignment.ScopeId }
-        ).ToListAsync(cancellationToken);
-        return rows.Select(x => (x.ScopeType, x.ScopeId)).ToArray();
+        var modules = await entitlements.EnabledModules(cancellationToken);
+        var rows = await EffectiveRoleGrants.ForUser(db, tenant.TenantId, userId, modules.ToArray())
+            .Where(grant => grant.Permission == permissionCode).ToListAsync(cancellationToken);
+        return rows.Select(row => (row.ScopeType, row.ScopeId)).ToArray();
     }
 
     public async Task<bool> CanAccess(
@@ -87,16 +72,7 @@ public sealed class TenantAuthorizationService(
     {
         await RequireModule(moduleCode, write ?? IsWritePermission(permissionCode),
             cancelledExport, cancellationToken);
-        var scopes = await (
-            from user in db.Set<M02User>()
-            join assignment in db.Set<M02UserRole>()
-                on new { user.TenantId, user.UserId } equals new { assignment.TenantId, assignment.UserId }
-            join grant in db.Set<M02RolePermission>()
-                on new { assignment.TenantId, assignment.RoleId } equals new { grant.TenantId, grant.RoleId }
-            where user.UserId == userId && user.Status == "Active" &&
-                  user.TenantId == tenant.TenantId && grant.PermissionCode == permissionCode
-            select new { assignment.ScopeType, assignment.ScopeId }
-        ).ToListAsync(cancellationToken);
+        var scopes = await Scopes(userId, permissionCode, cancellationToken);
         return scopes.Any(scope => scope.ScopeType switch
         {
             "All" => true,

@@ -2,46 +2,24 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Berynx.Application.IdentityAccess;
+using Berynx.Application.Masters;
 using Berynx.Application.Tenancy;
 using Berynx.Api.Onboarding;
 using Berynx.Domain.IdentityAccess;
 using Berynx.Domain.Masters;
+using Berynx.Domain.Masters.Policies;
 using Berynx.Domain.Onboarding;
 using Berynx.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Berynx.Api.Masters;
 
-public sealed record M03ResolvedPrice(
-    Guid PriceListId,
-    string Name,
-    string Precedence,
-    decimal Rate,
-    decimal? MinimumRate,
-    decimal? MinimumMarginPercent,
-    DateOnly ValidFrom,
-    DateOnly? ValidTo,
-    bool ProposedRateBelowMinimum);
-
-public sealed record M03ResolvedTaxRate(
-    Guid ProductId,
-    string HsnCode,
-    decimal RatePercent,
-    string Source,
-    DateOnly EffectiveFrom,
-    DateOnly? EffectiveTo,
-    string Reason,
-    string SellerGstin,
-    string? BuyerGstin,
-    string? PlaceOfSupplyStateCode,
-    Guid? SourceRateId);
-
 public sealed class M03MasterService(
     BerynxDbContext db,
     TenantAuthorizationService authorization,
     ICurrentTenantContext tenant,
     IHttpContextAccessor http,
-    OnboardingStore onboarding)
+    OnboardingStore onboarding) : IMasterService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

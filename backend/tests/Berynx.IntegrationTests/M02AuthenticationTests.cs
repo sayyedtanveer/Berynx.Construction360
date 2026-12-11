@@ -99,6 +99,7 @@ public sealed class M02AuthenticationTests
             {
                 options.User.RequireUniqueEmail = true;
                 options.Password.RequiredLength = 8;
+                options.Password.RequireNonAlphanumeric = false;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
                 options.Lockout.AllowedForNewUsers = true;
@@ -172,7 +173,7 @@ public sealed class M02AuthenticationTests
     [TestCase("Cancelled")]
     public async Task ReadOnlyTenantLifecycleRetainsLoginAndSessionValidation(string status)
     {
-        const string email = "read-only-lifecycle@example.invalid";
+        var email = $"read-only-{status.ToLowerInvariant()}@example.invalid";
         var identity = await CreateIdentity(email, "SafePass123");
         await AddMembership(tenantOne, identity.Id, email, "Active");
         await using var tenantDb = Open(tenantOne);

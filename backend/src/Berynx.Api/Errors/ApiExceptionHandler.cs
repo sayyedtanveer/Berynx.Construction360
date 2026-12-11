@@ -40,7 +40,7 @@ public sealed class ApiExceptionHandler(
             Status = statusCode,
             Detail = statusCode switch
             {
-                400 => exception.Message,
+                400 => exception is BadHttpRequestException ? "Check the request values and try again." : exception.Message,
                 429 => exception.Message,
                 409 => "The record changed or violates a protected business constraint. Reload and retry.",
                 _ => null
@@ -70,8 +70,14 @@ public sealed class ApiExceptionHandler(
             UnauthorizedAccessException => isAuthenticationEndpoint || !isAuthenticated ? 401 : 403,
             Berynx.Api.Onboarding.TenantApiQuotaExceededException => 429,
             KeyNotFoundException => 404,
+            BadHttpRequestException => 400,
             System.ComponentModel.DataAnnotations.ValidationException or System.Text.Json.JsonException or InvalidDataException => 400,
             Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException => 409,
+            Npgsql.PostgresException
+                { SqlState: Npgsql.PostgresErrorCodes.SerializationFailure or Npgsql.PostgresErrorCodes.DeadlockDetected } => 409,
+            Microsoft.EntityFrameworkCore.DbUpdateException
+                { InnerException: Npgsql.PostgresException
+                    { SqlState: Npgsql.PostgresErrorCodes.SerializationFailure or Npgsql.PostgresErrorCodes.DeadlockDetected } } => 409,
             Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23505" } } => 409,
             Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: "23503" or "P0001" } } => 409,
             M02ProviderUnavailableException or HttpRequestException or TaskCanceledException => 503,

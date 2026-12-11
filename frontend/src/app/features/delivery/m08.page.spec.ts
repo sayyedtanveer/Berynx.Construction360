@@ -141,6 +141,37 @@ describe('M08Page', () => {
     expect(page.evidenceStatus(draft, 'Signature')).toContain('newer upload superseded');
   });
 
+  it('plans multiple supplier loads against the selected purchase line without fleet identifiers', async () => {
+    const api = {
+      get: vi.fn(() => of({ rows: [{ purchaseOrderLineId: 'line-1', number: 'PO-1', supplierName: 'Supplier A', availableQuantity: 10, unitCode: 'M3' }] })),
+      post: vi.fn(() => of({})),
+    };
+    await TestBed.configureTestingModule({
+      imports: [M08Page],
+      providers: [provideRouter([]), { provide: ApiClient, useValue: api }],
+    }).compileComponents();
+    const page = TestBed.createComponent(M08Page).componentInstance;
+    page.canPlanSupplierTransport.set(true);
+    page.openPlanner({ pourId: 'pour-1', version: 2, scheduledQuantity: 10, deliveredQuantity: 0 });
+
+    expect(api.get).toHaveBeenCalledWith('/m08/pours/pour-1/supplier-commitments');
+    expect(page.supplierCommitments()[0].number).toBe('PO-1');
+    page.tripDrafts = [6, 4].map((quantity, index) => ({
+      ...page.newTripDraft(quantity), transport: 'supplier', purchaseOrderLineId: 'line-1', carrierReference: `Carrier ${index + 1}`,
+      vehicleId: 'old-fleet-value', driverId: 'old-driver-value',
+    }));
+    page.saveTrips();
+
+    expect(api.post).toHaveBeenCalledWith('/m08/pours/pour-1/trips', {
+      version: 2,
+      trips: [6, 4].map((quantity, index) => ({
+        plannedQuantity: quantity, vehicleId: null, driverId: null, lotOrHeatNumber: null, mtcReference: null,
+        supplierTransport: { purchaseOrderLineId: 'line-1', carrierReference: `Carrier ${index + 1}` },
+      })),
+    });
+    expect(page.notice()).toBe('Trip plan saved.');
+  });
+
   it('posts a completed-trip action with its version and quantities, then reloads dispatch state', async () => {
     await TestBed.configureTestingModule({
       imports: [M08Page],
@@ -150,6 +181,7 @@ describe('M08Page', () => {
     const fixture = TestBed.createComponent(M08Page);
     fixture.detectChanges();
     http.expectOne('/api/v1/m08/evidence/pending').flush({ items: [] });
+    http.expectOne('/api/v1/m02/context').flush({ permissions: [] });
     http.expectOne(request => request.url.startsWith('/api/v1/m08/dispatch-board?date='))
       .flush({ unscheduled: [], pours: [], totals: {} });
 
@@ -160,6 +192,7 @@ describe('M08Page', () => {
       loadedQuantity: 10,
       deliveredQuantity: 9,
       returnedQuantity: 1,
+      exceptionReason: 'One unit returned at the site.',
       batchSlipNumber: 'BATCH-9',
       receiverName: 'Site receiver',
       receiverMobile: '',
@@ -182,7 +215,7 @@ describe('M08Page', () => {
       signatureReference: null,
       photoReference: null,
       exceptionType: null,
-      exceptionReason: null,
+      exceptionReason: 'One unit returned at the site.',
     });
     action.flush({ status: 'Completed', billingEligibility: 'Unverified; not invoice-eligible' });
     http.expectOne('/api/v1/m08/evidence/pending').flush({ items: [] });
@@ -203,6 +236,7 @@ describe('M08Page', () => {
     const fixture = TestBed.createComponent(M08Page);
     fixture.detectChanges();
     http.expectOne('/api/v1/m08/evidence/pending').flush({ items: [] });
+    http.expectOne('/api/v1/m02/context').flush({ permissions: [] });
     http.expectOne(request => request.url.startsWith('/api/v1/m08/dispatch-board?date='))
       .flush({ unscheduled: [], pours: [], totals: {} });
 

@@ -1,0 +1,130 @@
+{
+  "fixtureApi": true,
+  "browser": "Chrome/158.0.8127.108",
+  "bundle": "main-5IOTQPDG.js",
+  "observations": [
+    {
+      "width": 1440,
+      "height": 900,
+      "sourceLinks": [
+        "/m02/approvals/76000000-0000-0000-0000-000000000011",
+        "/m11/receipts/76000000-0000-0000-0000-000000000012",
+        "/m11/notes/76000000-0000-0000-0000-000000000013",
+        "/m07/procurement/goods-receipts/76000000-0000-0000-0000-000000000004",
+        "/m12/accounting/vouchers/76000000-0000-0000-0000-000000000002",
+        "/m19/quality/disputes/76000000-0000-0000-0000-000000000006"
+      ],
+      "checks": [
+        {
+          "kind": "Approval requests",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Receipts",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Credit and debit notes",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Goods receipts",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Accounting vouchers",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Disputes",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true,
+          "staleDisputeErrorAfterRetry": false
+        }
+      ],
+      "linkedReversalAndOriginal": true,
+      "disputeExactRetry": true,
+      "receiptStatusAndSupplierReference": true,
+      "exactScheduleSelection": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "sourceLinks": [
+        "/m02/approvals/76000000-0000-0000-0000-000000000011",
+        "/m11/receipts/76000000-0000-0000-0000-000000000012",
+        "/m11/notes/76000000-0000-0000-0000-000000000013",
+        "/m07/procurement/goods-receipts/76000000-0000-0000-0000-000000000004",
+        "/m12/accounting/vouchers/76000000-0000-0000-0000-000000000002",
+        "/m19/quality/disputes/76000000-0000-0000-0000-000000000006"
+      ],
+      "checks": [
+        {
+          "kind": "Approval requests",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Receipts",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Credit and debit notes",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Goods receipts",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Accounting vouchers",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Disputes",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true,
+          "staleDisputeErrorAfterRetry": false
+        }
+      ],
+      "linkedReversalAndOriginal": true,
+      "disputeExactRetry": true,
+      "receiptStatusAndSupplierReference": true,
+      "exactScheduleSelection": true
+    }
+  ],
+  "issues": []
+}

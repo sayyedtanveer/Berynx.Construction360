@@ -1,0 +1,79 @@
+@use '../../../styles/breakpoints' as bp;
+
+.login-page {
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+.brand-panel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  padding: clamp(var(--space-6), 7vw, calc(var(--space-16) * 2));
+  background: var(--carbon-glass);
+  border-inline-end: 1px solid var(--sidebar-border);
+  color: var(--carbon-text);
+}
+.brand-panel::before, .brand-panel::after {
+  position: absolute;
+  content: '';
+  z-index: -1;
+  pointer-events: none;
+}
+.brand-panel::before {
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent 0 47px, var(--sidebar-border) 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, var(--sidebar-border) 48px);
+  mask-image: linear-gradient(35deg, #000, transparent 70%);
+}
+.brand-panel::after {
+  inline-size: 85%;
+  aspect-ratio: 1;
+  inset: auto auto -34% 39%;
+  border: 1px solid var(--primary-copper-light);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 var(--space-8) var(--sidebar-border), 0 0 0 var(--space-16) var(--sidebar-border);
+  transform: rotate(-36deg);
+  opacity: .65;
+}
+.brand-lockup { display: grid; justify-items: start; gap: var(--space-6); }
+.brand-lockup .crystal-brand { inline-size: var(--space-16); block-size: var(--space-16); }
+.brand-lockup app-icon { inline-size: var(--space-8); block-size: var(--space-8); }
+.brand-lockup h1 { color: var(--text-inverse); font-size: var(--font-size-hero); letter-spacing: -.045em; }
+.brand-lockup h1 span { display: block; color: var(--primary-copper-light); font-size: .59em; letter-spacing: -.02em; }
+.login-container { display: grid; place-items: center; min-inline-size: 0; padding: var(--space-8); }
+.login-card { width: min(100%, 28rem); padding: clamp(var(--space-5), 4vw, var(--space-8)); }
+.login-form { display: grid; gap: var(--space-4); }
+.form-group { display: grid; gap: var(--space-2); }
+.form-title { font-size: var(--font-page-title); letter-spacing: -.02em; }
+.form-subtitle { color: var(--text-secondary); margin-block-start: calc(-1 * var(--space-2)); }
+.form-input { inline-size: 100%; }
+.password-wrapper { position: relative; }
+.password-wrapper .form-input { padding-inline-end: var(--space-12); }
+.password-toggle { position: absolute; inset: 2px 2px 2px auto; min-block-size: 0; }
+.form-input.text-center { text-align: center; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+.btn-primary { width: 100%; }
+.btn-link, .dev-button { min-block-size: var(--height-button-sm); color: var(--brand); background: transparent; text-align: start; }
+.btn-link:hover, .dev-button:hover { text-decoration: underline; }
+.company-guidance, .dev-tools { border-block-start: 1px solid var(--border-default); padding-block-start: var(--space-3); color: var(--text-secondary); font-size: var(--font-size-sm); }
+.dev-tools { margin-block-start: var(--space-5); }
+.dev-reset-link { overflow-wrap: anywhere; text-decoration: underline; }
+.alert { display: flex; align-items: start; gap: var(--space-2); border: 1px solid; border-radius: var(--radius-md); padding: var(--space-3); margin-block-end: var(--space-4); }
+.alert-error { color: var(--danger); background: var(--danger-light); border-color: var(--danger-border); }
+.alert-success { color: var(--success); background: var(--success-light); border-color: var(--success-border); }
+.spinner { inline-size: var(--icon-size-sm); block-size: var(--icon-size-sm); border: 2px solid var(--text-inverse); border-inline-end-color: transparent; border-radius: var(--radius-full); animation: spin .8s linear infinite; }
+.recovery-code-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); list-style: none; }
+code { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+@media (max-width: bp.$compact) {
+  .login-page { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .brand-panel { padding: var(--space-5); }
+  .brand-lockup { display: flex; align-items: center; gap: var(--space-3); }
+  .brand-lockup .crystal-brand { inline-size: var(--space-10); block-size: var(--space-10); }
+  .brand-lockup app-icon { inline-size: var(--icon-size-lg); block-size: var(--icon-size-lg); }
+  .brand-lockup h1 { font-size: var(--font-size-2xl); }
+  .login-container { align-items: start; padding: var(--space-5) var(--space-4); }
+  .btn-link { min-block-size: var(--height-touch); }
+}

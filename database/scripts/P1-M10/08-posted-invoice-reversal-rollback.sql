@@ -26,4 +26,5 @@ ALTER TABLE m10_invoice_challan DROP COLUMN "ReleasedAt";
 CREATE UNIQUE INDEX "IX_m10_invoice_challan_TenantId_ChallanId"
     ON m10_invoice_challan ("TenantId", "ChallanId");
 
+DELETE FROM "__EFMigrationsHistory" WHERE "MigrationId"='20261127181300_P1M10PostedInvoiceReversal';
 COMMIT;

@@ -51,3 +51,18 @@ public interface IM18DocumentService
     Task RecordReviewAsync(Guid tripId, Guid actorUserId, string decision, string reason,
         IEnumerable<Guid> documentIds, CancellationToken cancellationToken);
 }
+
+// ── Import / Undo (BR-M18-001) & Global Search (BR-M18-search) ─────────────
+public sealed record M18ImportRequest(string ImportType, bool IsDryRun, string CsvContent, string IdempotencyKey);
+public sealed record M18UndoImportRequest(long Version, string Reason);
+
+public sealed record M18SearchResult(string Type, Guid Id, string DisplayText, string SecondaryText, string Url);
+public sealed record M18SearchResponse(IReadOnlyList<M18SearchResult> Results);
+
+public interface IM18PlatformStore
+{
+    Task<Berynx.Application.Common.ApplicationResult> ImportDataAsync(Guid tenantId, Guid actorUserId, M18ImportRequest request, CancellationToken ct);
+    Task<Berynx.Application.Common.ApplicationResult> UndoImportAsync(Guid tenantId, Guid actorUserId, Guid batchId, M18UndoImportRequest request, CancellationToken ct);
+    Task<IReadOnlyList<object>> ListImportBatchesAsync(string? importType, CancellationToken ct);
+    Task<M18SearchResponse> GlobalSearchAsync(string term, int limit, IReadOnlyList<(string ScopeType, Guid? ScopeId)> scopes, CancellationToken ct);
+}

@@ -1,37 +1,37 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, isDevMode, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
+import { IconComponent } from '../../shared/ui/icon.component';
 import { ApiClient } from '../../core/api/api-client.service';
 import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-session.service';
 
 @Component({
   selector: 'app-login-page',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, IconComponent],
   template: `
-    <div class="login-page">
+    <main class="login-page">
+      <div class="brand-panel">
+        <div class="brand-lockup">
+          <span class="crystal-brand"><app-icon name="brand" /></span>
+          <h1>Berynx <span>Construction 360</span></h1>
+        </div>
+      </div>
       <div class="login-container">
-        <div class="login-card">
-          <!-- Brand Header -->
-          <div class="login-brand">
-            <div class="brand-icon">BC</div>
-            <h1 class="brand-title">Berynx Construction 360</h1>
-            <p class="brand-subtitle">Premium Construction Management</p>
-          </div>
-
+        <div class="login-card crystal-surface">
           <!-- Alert Messages -->
           @if (error()) {
             <div class="alert alert-error" role="alert">
-              <span class="alert-icon">⚠</span>
+              <app-icon name="alert" />
               <span>{{ error() }}</span>
             </div>
           }
           @if (notice()) {
             <div class="alert alert-success" role="status">
-              <span class="alert-icon">✓</span>
+              <app-icon name="check" />
               <span>{{ notice() }}</span>
             </div>
           }
@@ -39,8 +39,7 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
           <!-- Login Form -->
           @if (view() === 'login') {
             <form class="login-form" (ngSubmit)="login()">
-              <h2 class="form-title">Welcome Back</h2>
-              <p class="form-subtitle">Sign in to your account</p>
+              <h2 class="form-title">Sign in</h2>
 
               <div class="form-group">
                 <label for="email" class="form-label">Email Address</label>
@@ -73,11 +72,11 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
                   />
                   <button
                     type="button"
-                    class="password-toggle"
+                    class="password-toggle crystal-icon-button"
                     (click)="showPassword.set(!showPassword())"
                     [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
                   >
-                    {{ showPassword() ? '👁️' : '👁️‍🗨️' }}
+                    <app-icon [name]="showPassword() ? 'eyeOff' : 'eye'" />
                   </button>
                 </div>
               </div>
@@ -109,10 +108,10 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
                 (click)="view.set('activate')"
                 [disabled]="loading()"
               >
-                Activate account / Have an invitation?
+                Activate an invitation
               </button>
               <p class="company-guidance">
-                Need a company workspace? Contact your Berynx platform administrator. Company accounts are provisioned by an authorized platform administrator.
+                Need a company workspace? Contact your Berynx platform administrator.
               </p>
             </form>
           }
@@ -162,7 +161,7 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
 
               @if (developmentResetUrl()) {
                 <a class="dev-reset-link" [href]="developmentResetUrl()">
-                  🔧 Development: Open reset form
+                  Development: Open reset form
                 </a>
               }
             </form>
@@ -172,7 +171,7 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
           @if (view() === 'local-reset' || view() === 'reset') {
             <form class="login-form" (ngSubmit)="resetPassword()">
               <h2 class="form-title">
-                {{ view() === 'local-reset' ? '🔧 Local Password Reset' : 'Reset Password' }}
+                {{ view() === 'local-reset' ? 'Local Password Reset' : 'Reset Password' }}
               </h2>
               <p class="form-subtitle">
                 {{ view() === 'local-reset'
@@ -409,7 +408,7 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
             </form>
           }
 
-          <!-- Development Quick Access -->
+          @if (developmentMode) {
           <div class="dev-tools">
             <button
               type="button"
@@ -417,386 +416,18 @@ import { AuthSessionService, AuthTokenResponse } from '../../core/auth/auth-sess
               (click)="startDevelopmentReset()"
               title="Request a one-time development reset link"
             >
-              🔧 Local Reset
+              Local Reset
             </button>
           </div>
+          }
         </div>
       </div>
-    </div>
+    </main>
   `,
-  styles: `
-    .login-page {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #17212B 0%, #2A3A4D 50%, #C46A36 100%);
-      padding: var(--space-4);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .login-page::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: 
-        radial-gradient(circle at 20% 80%, rgba(196, 106, 54, 0.15) 0%, transparent 50%),
-        radial-gradient(circle at 80% 20%, rgba(169, 86, 43, 0.1) 0%, transparent 50%);
-      pointer-events: none;
-    }
-
-    .login-container {
-      width: 100%;
-      max-width: 440px;
-      position: relative;
-      z-index: 1;
-    }
-
-    .login-card {
-      background: rgba(255, 255, 255, 0.98);
-      backdrop-filter: blur(20px);
-      border-radius: var(--radius-xl);
-      padding: var(--space-8);
-      box-shadow: 
-        0 20px 60px rgba(0, 0, 0, 0.3),
-        0 0 1px rgba(255, 255, 255, 0.5) inset;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
-    .login-brand {
-      text-align: center;
-      margin-bottom: var(--space-8);
-    }
-
-    .brand-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 56px;
-      height: 56px;
-      background: linear-gradient(135deg, #C46A36 0%, #A9562B 100%);
-      color: var(--text-inverse);
-      font-size: 1.25rem;
-      font-weight: var(--font-weight-bold);
-      border-radius: var(--radius-lg);
-      letter-spacing: 0.05em;
-      box-shadow: 
-        0 8px 20px rgba(196, 106, 54, 0.4),
-        0 0 0 4px rgba(196, 106, 54, 0.1);
-      margin-bottom: var(--space-4);
-    }
-
-    .brand-title {
-      font-size: var(--font-size-xl);
-      font-weight: var(--font-weight-bold);
-      color: var(--text-heading);
-      margin: 0 0 var(--space-1);
-      background: linear-gradient(135deg, #1F2933 0%, #C46A36 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-
-    .brand-subtitle {
-      font-size: var(--font-size-sm);
-      color: var(--text-muted);
-      margin: 0;
-      font-weight: var(--font-weight-medium);
-    }
-
-    .alert {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-3) var(--space-4);
-      border-radius: var(--radius-md);
-      font-size: var(--font-size-sm);
-      margin-bottom: var(--space-6);
-      animation: slideIn 0.3s ease-out;
-    }
-
-    @keyframes slideIn {
-      from {
-        opacity: 0;
-        transform: translateY(-10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .alert-error {
-      background: var(--danger-light);
-      color: var(--danger);
-      border: 1px solid var(--danger-border);
-    }
-
-    .alert-success {
-      background: var(--success-light);
-      color: var(--success);
-      border: 1px solid var(--success-border);
-    }
-
-    .alert-icon {
-      font-size: 1.125rem;
-      flex-shrink: 0;
-    }
-
-    .login-form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-5);
-    }
-
-    .form-title {
-      font-size: var(--font-size-2xl);
-      font-weight: var(--font-weight-bold);
-      color: var(--text-heading);
-      margin: 0;
-      text-align: center;
-    }
-
-    .form-subtitle {
-      font-size: var(--font-size-sm);
-      color: var(--text-secondary);
-      margin: 0;
-      text-align: center;
-      margin-top: calc(var(--space-2) * -1);
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-    }
-
-    .form-label {
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-semibold);
-      color: var(--text-heading);
-    }
-
-    .form-input {
-      width: 100%;
-      height: 44px;
-      padding: var(--space-3) var(--space-4);
-      font-size: var(--font-size-base);
-      font-family: inherit;
-      color: var(--text-heading);
-      background: var(--surface);
-      border: 2px solid var(--border-default);
-      border-radius: var(--radius-md);
-      transition: all var(--transition-fast);
-      outline: none;
-    }
-
-    .form-input::placeholder {
-      color: var(--text-disabled);
-    }
-
-    .form-input:hover:not(:disabled) {
-      border-color: var(--border-medium);
-    }
-
-    .form-input:focus {
-      border-color: var(--primary-copper);
-      box-shadow: 0 0 0 4px rgba(196, 106, 54, 0.1);
-    }
-
-    .form-input:disabled {
-      background: var(--canvas);
-      cursor: not-allowed;
-      opacity: 0.6;
-    }
-
-    .form-input.text-center {
-      text-align: center;
-      font-size: var(--font-size-2xl);
-      font-weight: var(--font-weight-semibold);
-      letter-spacing: 0.5em;
-      padding-left: calc(var(--space-4) + 0.25em);
-    }
-
-    .password-wrapper {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .password-wrapper .form-input {
-      padding-right: 48px;
-    }
-
-    .password-toggle {
-      position: absolute;
-      right: 2px;
-      top: 50%;
-      transform: translateY(-50%);
-      height: 40px;
-      width: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      cursor: pointer;
-      border-radius: var(--radius-sm);
-      transition: all var(--transition-fast);
-      font-size: 1.125rem;
-    }
-
-    .password-toggle:hover {
-      background: var(--canvas);
-      color: var(--text-heading);
-    }
-
-    .btn-primary {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-2);
-      height: 44px;
-      padding: var(--space-3) var(--space-5);
-      background: linear-gradient(135deg, #C46A36 0%, #A9562B 100%);
-      color: var(--text-inverse);
-      border: none;
-      border-radius: var(--radius-md);
-      font-size: var(--font-size-base);
-      font-weight: var(--font-weight-semibold);
-      cursor: pointer;
-      transition: all var(--transition-fast);
-      box-shadow: 0 4px 12px rgba(196, 106, 54, 0.3);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(196, 106, 54, 0.4);
-    }
-
-    .btn-primary:active:not(:disabled) {
-      transform: translateY(0);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .btn-link {
-      background: none;
-      border: none;
-      color: var(--primary-copper);
-      font-size: var(--font-size-sm);
-      font-weight: var(--font-weight-medium);
-      cursor: pointer;
-      padding: var(--space-2);
-      text-align: center;
-      transition: color var(--transition-fast);
-    }
-
-    .btn-link:hover:not(:disabled) {
-      color: var(--primary-copper-hover);
-      text-decoration: underline;
-    }
-
-    .btn-link:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .company-guidance {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: var(--font-size-xs);
-      line-height: 1.5;
-      text-align: center;
-    }
-
-    .form-input:focus-visible,
-    .btn-primary:focus-visible,
-    .btn-link:focus-visible,
-    .password-toggle:focus-visible,
-    .dev-button:focus-visible,
-    .dev-reset-link:focus-visible {
-      outline: 3px solid var(--primary-copper);
-      outline-offset: 2px;
-    }
-
-    .spinner {
-      display: inline-block;
-      width: 16px;
-      height: 16px;
-      border: 2px solid currentColor;
-      border-right-color: transparent;
-      border-radius: 50%;
-      animation: spin 0.6s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    .dev-reset-link {
-      display: block;
-      text-align: center;
-      padding: var(--space-2);
-      font-size: var(--font-size-xs);
-      color: var(--warning);
-      text-decoration: none;
-      background: var(--warning-light);
-      border: 1px solid var(--warning-border);
-      border-radius: var(--radius-md);
-      margin-top: var(--space-2);
-    }
-
-    .dev-reset-link:hover {
-      text-decoration: underline;
-    }
-
-    .dev-tools {
-      margin-top: var(--space-6);
-      padding-top: var(--space-4);
-      border-top: 1px solid var(--border-light);
-      text-align: center;
-    }
-
-    .dev-button {
-      background: var(--warning-light);
-      border: 1px solid var(--warning-border);
-      color: var(--warning);
-      font-size: var(--font-size-xs);
-      font-weight: var(--font-weight-medium);
-      padding: var(--space-1) var(--space-3);
-      border-radius: var(--radius-full);
-      cursor: pointer;
-      transition: all var(--transition-fast);
-    }
-
-    .dev-button:hover {
-      background: var(--warning);
-      color: var(--text-inverse);
-    }
-
-    @media (max-width: 480px) {
-      .login-card {
-        padding: var(--space-6);
-      }
-
-      .brand-title {
-        font-size: var(--font-size-lg);
-      }
-
-      .form-title {
-        font-size: var(--font-size-xl);
-      }
-    }
-  `,
+  styleUrl: './login.page.scss',
 })
 export class LoginPage implements OnInit {
+  protected readonly developmentMode = isDevMode();
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

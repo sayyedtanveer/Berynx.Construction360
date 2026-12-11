@@ -11,6 +11,8 @@ VALUES
  ('m11.receipts.view','m11','receipts.view','View receipt drafts and posted receipts'),
  ('m11.receipts.create','m11','receipts.create','Create receipt drafts and allocations'),
  ('m11.receipts.post','m11','receipts.post','Post receipts through the shared accounting engine'),
+ ('m11.receipts.reconcile','m11','receipts.reconcile','Reconcile posted bank receipts in assigned branches'),
+ ('m11.receipts.writeoff','m11','receipts.writeoff','Request and post approved customer write-offs in assigned branches'),
  ('m11.collections.manage','m11','collections.manage','Manage promise-to-pay records')
 ON CONFLICT ("PermissionCode") DO NOTHING;
 SELECT m02_seed_tenant("TenantId") FROM onboarding_tenant ORDER BY "TenantId";

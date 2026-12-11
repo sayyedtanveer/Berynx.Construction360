@@ -64,10 +64,10 @@ interface ConsentRequest {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <main class="workspace">
+    <main class="workspace workroom">
       <header class="page-head">
         <div>
-          <p class="eyebrow">GROWTH · M17 PROMOTION & CATALOGUE</p>
+
           <h1>Promotion & catalogue</h1>
           <p class="intro">Manage published product information and auditable customer marketing consent.</p>
         </div>
@@ -77,9 +77,9 @@ interface ConsentRequest {
       <p class="notice error" role="alert" *ngIf="error">{{ error }}</p>
       <p class="notice success" role="status" *ngIf="success">{{ success }}</p>
 
-      <nav class="tabs" aria-label="Promotion workspace">
-        <button type="button" [class.active]="activeTab === 'catalogue'" (click)="selectTab('catalogue')">Catalogue</button>
-        <button type="button" [class.active]="activeTab === 'consents'" (click)="selectTab('consents')">Consent records</button>
+      <nav class="tabs crystal-tabs" aria-label="Promotion workspace">
+        <button type="button" [attr.aria-pressed]="activeTab === 'catalogue'" (click)="selectTab('catalogue')">Catalogue</button>
+        <button *ngIf="canViewConsent" type="button" [attr.aria-pressed]="activeTab === 'consents'" (click)="selectTab('consents')">Consent records</button>
       </nav>
 
       <section *ngIf="activeTab === 'catalogue'" aria-labelledby="catalogue-heading">
@@ -88,7 +88,7 @@ interface ConsentRequest {
           <span class="count">{{ publishedCount }} published · {{ catalogue.length }} total</span>
         </div>
 
-        <form class="editor" (ngSubmit)="saveCatalogue()">
+        <form *ngIf="canManageCatalogue" class="editor" (ngSubmit)="saveCatalogue()">
           <h3>{{ editingCatalogue ? 'Update catalogue entry' : 'Add product to catalogue' }}</h3>
           <label>Product
             <select name="productId" [(ngModel)]="catalogueDraft.productId" required>
@@ -124,17 +124,17 @@ interface ConsentRequest {
           </label>
         </div>
         <p *ngIf="loadingCatalogue" class="muted" role="status">Loading catalogue…</p>
-        <div class="table-wrap" *ngIf="!loadingCatalogue">
+        <div class="table-wrap crystal-table-region" tabindex="0" role="region" aria-label="Results table" *ngIf="!loadingCatalogue">
           <table>
-            <thead><tr><th>Product</th><th>Description</th><th>Indicative price</th><th>Publication</th><th>Last updated</th><th>Action</th></tr></thead>
+            <thead><tr><th scope="col">Product</th><th scope="col">Description</th><th scope="col">Indicative price</th><th scope="col">Publication</th><th scope="col">Last updated</th><th scope="col">Action</th></tr></thead>
             <tbody>
               <tr *ngFor="let item of filteredCatalogue">
                 <td><strong>{{ item.name }}</strong><small>{{ item.code }} · {{ item.baseUnitCode }}</small></td>
                 <td>{{ item.description || '—' }}<small *ngIf="item.keySpecs">{{ item.keySpecs }}</small></td>
-                <td>{{ item.indicativePrice === null ? '—' : (item.indicativePrice | number:'1.2-2') }}</td>
+                <td class="numeric">{{ item.indicativePrice === null ? '—' : (item.indicativePrice | number:'1.2-2') }}</td>
                 <td><span class="status" [class.published]="item.isPublished">{{ item.isPublished ? 'Published' : 'Draft' }}</span></td>
                 <td>{{ item.updatedAt | date:'medium' }}</td>
-                <td><button type="button" class="text-button" (click)="editCatalogue(item)">Edit</button></td>
+                <td><button *ngIf="canManageCatalogue" type="button" class="text-button" (click)="editCatalogue(item)">Edit</button></td>
               </tr>
               <tr *ngIf="filteredCatalogue.length === 0"><td colspan="6" class="empty">{{ catalogue.length ? 'No catalogue entries match this search.' : 'No catalogue entries yet. Add an active product above.' }}</td></tr>
             </tbody>
@@ -146,7 +146,7 @@ interface ConsentRequest {
         <div class="section-head">
           <div><p class="eyebrow">AUDITABLE CONTACT PREFERENCES</p><h2 id="consents-heading">Marketing consent</h2></div>
         </div>
-        <form class="editor consent-editor" (ngSubmit)="saveConsent()">
+        <form *ngIf="canManageConsent" class="editor consent-editor" (ngSubmit)="saveConsent()">
           <h3>Record consent or opt-out</h3>
           <div class="fields">
             <label>Contact
@@ -181,9 +181,9 @@ interface ConsentRequest {
           <button type="button" class="secondary" (click)="loadConsents()" [disabled]="loadingConsents">Refresh records</button>
         </div>
         <p *ngIf="loadingConsents" class="muted" role="status">Loading consent records…</p>
-        <div class="table-wrap" *ngIf="!loadingConsents">
+        <div class="table-wrap crystal-table-region" tabindex="0" role="region" aria-label="Results table" *ngIf="!loadingConsents">
           <table>
-            <thead><tr><th>Contact</th><th>Channel</th><th>Preference</th><th>Captured</th><th>Source and wording</th></tr></thead>
+            <thead><tr><th scope="col">Contact</th><th scope="col">Channel</th><th scope="col">Preference</th><th scope="col">Captured</th><th scope="col">Source and wording</th></tr></thead>
             <tbody>
               <tr *ngFor="let record of filteredConsents">
                 <td>{{ contactName(record.contactId) }}</td><td>{{ record.channel }}</td>
@@ -198,7 +198,7 @@ interface ConsentRequest {
     </main>
   `,
   styles: [`
-    :host{display:block;color:#252d2b}.workspace{max-width:1440px;margin:auto;padding:32px clamp(16px,3vw,40px) 56px}.page-head,.section-head,.table-tools,.actions{display:flex;align-items:center;justify-content:space-between;gap:16px}.page-head{margin-bottom:24px}.eyebrow{font-size:11px;letter-spacing:.12em;font-weight:700;color:#9b6945;margin:0 0 8px}h1{font-size:30px;margin:0;color:#173a35}h2{font-size:22px;margin:0;color:#173a35}h3{font-size:16px;color:#173a35;margin:0 0 14px}.intro,.hint,.muted{color:#68736f}.intro{margin:8px 0 0}.tabs{display:flex;gap:8px;border-bottom:1px solid #d8dfdc;margin:0 0 24px}.tabs button,.secondary{background:#fff;border:1px solid #cad4d0;color:#29413b;border-radius:8px;padding:9px 14px}.tabs button{border:0;border-radius:0}.tabs button.active{color:#9b6945;border-bottom:2px solid #9b6945;font-weight:700}.section-head{margin:18px 0}.count{font-size:13px;color:#68736f}.editor{background:#fff;border:1px solid #dce3df;border-radius:12px;padding:20px;margin:16px 0 22px;display:grid;gap:14px;box-shadow:0 4px 18px #173a3508}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#344b45}input,select,textarea{font:inherit;border:1px solid #cbd5d1;border-radius:7px;padding:9px 10px;color:#263a35;background:#fff;min-width:0}textarea{resize:vertical}.check{display:flex;align-items:center;gap:8px}.check input{min-width:auto}.actions{justify-content:flex-start}.actions button,form>button[type=submit],.page-head>button:not(.secondary){background:#173a35;color:white;border:0;border-radius:8px;padding:10px 16px;font-weight:700}.actions button:disabled,form>button:disabled,.page-head button:disabled{opacity:.55;cursor:not-allowed}.hint{font-size:12px;margin:0}.table-tools{margin:10px 0}.search{display:flex;align-items:center;gap:10px}.search input{min-width:240px}.table-wrap{overflow:auto;border:1px solid #dce3df;border-radius:10px;background:#fff}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #edf0ee;vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#66746f;background:#f7f8f7}td{font-size:13px}td small{display:block;color:#71807a;margin-top:4px;max-width:380px;overflow-wrap:anywhere}.status{display:inline-block;border-radius:999px;background:#f1ece6;color:#805d3d;padding:4px 9px;font-size:12px}.status.published{background:#e5f1e8;color:#286641}.text-button{border:0;background:transparent;color:#895b39;font-weight:700;cursor:pointer}.empty{text-align:center;padding:28px;color:#71807a}.notice{border-radius:8px;padding:11px 14px;margin:12px 0}.error{background:#fff0ed;color:#9d3528}.success{background:#e8f4eb;color:#286641}@media(max-width:680px){.workspace{padding-top:20px}.page-head{align-items:flex-start}.page-head h1{font-size:24px}.table-tools{align-items:flex-start;flex-direction:column}.search{align-items:flex-start;flex-direction:column;width:100%}.search input{width:100%;min-width:0}.editor{padding:15px}}
+    :host{display:block;color:var(--text-primary)}.workspace{}.page-head,.section-head,.table-tools,.actions{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}.page-head{margin-bottom:var(--space-6)}.eyebrow{font-size:var(--font-size-xs);letter-spacing:.12em;font-weight:700;color:var(--brand);margin:0 0 var(--space-2)}h1{font-size:var(--font-page-title);margin:0;color:var(--text-primary)}h2{font-size:22px;margin:0;color:var(--text-primary)}h3{font-size:var(--font-card-title);color:var(--text-primary);margin:0 0 var(--space-3)}.intro,.hint,.muted{color:var(--text-secondary)}.intro{margin:var(--space-2) 0 0}.tabs button,.secondary{background:var(--surface-raised);border:1px solid var(--border-default);color:var(--text-primary);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3)}.section-head{margin:var(--space-4) 0}.count{font-size:var(--font-size-sm);color:var(--text-primary)}.editor{background:var(--surface-raised);border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:var(--space-5);margin:var(--space-4) 0 var(--space-6);display:grid;gap:var(--space-3);box-shadow:var(--shadow-md)}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--space-3)}label{display:grid;gap:var(--space-2);font-size:var(--font-size-sm);font-weight:600;color:var(--text-primary)}input,select,textarea{font:inherit;border:1px solid var(--control-border);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);color:var(--text-primary);background:var(--surface-raised);min-width:0}textarea{resize:vertical}.check{display:flex;align-items:center;gap:var(--space-2)}.check input{min-width:auto}.actions{justify-content:flex-start}.actions button,form>button[type=submit],.page-head>button:not(.secondary){background:var(--surface-hover);color:var(--text-primary);border:0;border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);font-weight:700}.actions button:disabled,form>button:disabled,.page-head button:disabled{opacity:.55;cursor:not-allowed}.hint{font-size:var(--font-size-xs);margin:0}.table-tools{margin:var(--space-3) 0}.search{display:flex;align-items:center;gap:var(--space-3)}.search input{min-width:min(100%, 8rem)}.table-wrap{overflow:auto;border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--surface-raised)}table{border-collapse:collapse;width:100%;min-width:760px}th,td{text-align:left;padding:var(--space-3) var(--space-3);border-bottom:1px solid var(--border-default);vertical-align:top}th{font-size:var(--font-size-xs);text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);background:var(--surface-hover)}td{font-size:var(--font-size-sm)}td small{display:block;color:var(--text-secondary);margin-top:var(--space-1);max-width:380px;overflow-wrap:anywhere}.status{display:inline-block;border-radius:var(--radius-full);background:var(--surface-hover);color:var(--text-primary);padding:var(--space-1) var(--space-2);font-size:var(--font-size-xs)}.status.published{background:var(--success-light);color:var(--success)}.text-button{border:0;background:transparent;color:var(--text-primary);font-weight:700;cursor:pointer}.empty{text-align:center;padding:var(--space-8);color:var(--text-secondary)}.notice{border-radius:var(--radius-md);padding:var(--space-3) var(--space-3);margin:var(--space-3) 0}.error{background:var(--danger-light);color:var(--danger)}.success{background:var(--success-light);color:var(--success)}@media(max-width:680px){.workspace{padding-top:20px}.page-head{align-items:flex-start}.page-head h1{font-size:var(--font-size-3xl)}.table-tools{align-items:flex-start;flex-direction:column}.search{align-items:flex-start;flex-direction:column;width:100%}.search input{width:100%;min-width:0}.editor{padding:var(--space-4)}}
   `],
 })
 export class M17Page implements OnInit {
@@ -221,6 +221,10 @@ export class M17Page implements OnInit {
   editingCatalogue = false;
   catalogueDraft: CatalogueRequest = this.emptyCatalogue();
   consentDraft: ConsentRequest = this.emptyConsent();
+
+  canManageCatalogue = false;
+  canViewConsent = false;
+  canManageConsent = false;
 
   ngOnInit(): void {
     this.reload();
@@ -251,19 +255,25 @@ export class M17Page implements OnInit {
   reload(): void {
     this.error = '';
     this.loading = true;
-    let pending = 2;
-    const finish = (): void => {
-      pending -= 1;
-      if (pending === 0) this.loading = false;
-    };
-    this.api.get<ProductOption[]>('/m03/products').subscribe({
-      next: (rows) => { this.products = rows; finish(); },
-      error: () => { this.error = 'Products could not be loaded. Check master-data access and try again.'; finish(); },
-    });
-    this.loadCatalogue(finish);
-    this.api.get<ContactOption[]>('/m03/contacts').subscribe({
-      next: (rows) => { this.contacts = rows; },
-      error: () => { this.error = this.error || 'Contacts could not be loaded. Consent capture may be unavailable.'; },
+    this.api.get<{ permissions: string[] }>('/m02/context').subscribe({
+      next: ({permissions}) => {
+        this.canManageCatalogue = permissions.includes('m17.catalogue.manage');
+        this.canViewConsent = permissions.includes('m17.consent.view');
+        this.canManageConsent = this.canViewConsent && permissions.includes('m17.consent.manage');
+        if (!this.canViewConsent) this.activeTab = 'catalogue';
+        this.loadCatalogue(() => { this.loading = false; });
+        if (this.canManageCatalogue)
+          this.api.get<ProductOption[]>('/m03/products?includeInactive=false').subscribe({
+            next: rows => { this.products = rows; },
+            error: () => { this.error = 'Products could not be loaded. Check master-data access and try again.'; },
+          });
+        if (this.canViewConsent && permissions.includes('masters.view'))
+          this.api.get<ContactOption[]>('/m03/contacts').subscribe({
+            next: rows => { this.contacts = rows; },
+            error: () => { this.error = 'Contact names could not be loaded.'; },
+          });
+      },
+      error: () => { this.loading = false; this.error = 'Promotion access could not be loaded.'; },
     });
   }
 
@@ -301,7 +311,7 @@ export class M17Page implements OnInit {
   }
 
   saveCatalogue(): void {
-    if (!this.catalogueDraft.productId || this.saving) return;
+    if (!this.canManageCatalogue || !this.catalogueDraft.productId || this.saving) return;
     this.error = '';
     this.success = '';
     this.saving = true;
@@ -321,7 +331,7 @@ export class M17Page implements OnInit {
   }
 
   saveConsent(): void {
-    if (!this.consentDraft.contactId || !this.consentDraft.source.trim() || !this.consentDraft.wording.trim() || this.savingConsent) return;
+    if (!this.canManageConsent || !this.consentDraft.contactId || !this.consentDraft.source.trim() || !this.consentDraft.wording.trim() || this.savingConsent) return;
     this.error = '';
     this.success = '';
     this.savingConsent = true;

@@ -1,0 +1,30 @@
+@use '../../../styles/breakpoints' as bp;
+
+.page-header { flex-wrap: wrap; align-items: end; }
+.period { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.period label { display: grid; gap: var(--space-1); }
+.overview > header { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; margin-block-end: var(--space-3); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+.metric { display: grid; align-content: start; gap: var(--space-1); min-inline-size: 0; padding: var(--space-4); }
+.metric app-icon { color: var(--brand); margin-block-end: var(--space-2); }
+.metric span { font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); color: var(--text-secondary); }
+.metric strong { color: var(--text-heading); font-size: var(--font-metric); font-weight: var(--font-weight-semibold); line-height: var(--line-height-tight); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-block: var(--space-5); }
+.detail-panel { padding: var(--space-4); }
+.detail-panel h2 { margin-block-end: var(--space-3); }
+.queue, .chart-row div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.queue, .chart-row { padding-block: var(--space-2); border-top: 1px solid var(--border-light); }
+.queue strong, .chart-row strong { font-variant-numeric: tabular-nums; }
+meter { display: block; width: 100%; block-size: var(--space-3); }
+meter::-webkit-meter-bar { background: var(--surface-accent); border: 0; }
+meter::-webkit-meter-optimum-value { background: var(--copper-action); }
+meter::-moz-meter-bar { background: var(--copper-action); }
+.data-notes { color: var(--text-secondary); border-top: 1px solid var(--border-default); padding-block: var(--space-2); }
+summary { cursor: pointer; padding-block: var(--space-2); }
+.data-notes ul { padding-inline-start: var(--space-5); }
+@media (max-width: bp.$compact) {
+  .dashboard-detail { grid-template-columns: minmax(0, 1fr); }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric { padding: var(--space-3); }
+  .metric strong { font-size: var(--font-size-xl); }
+}

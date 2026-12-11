@@ -73,7 +73,10 @@ public sealed class M02AuthorizationTests
     public async Task TenantFilterAndWriteBoundaryPreventCrossTenantAccess()
     {
         await using (var first = Open(tenantId))
-            Assert.That(await first.Set<M02User>().CountAsync(), Is.EqualTo(1));
+        {
+            Assert.That(await first.Set<M02User>().AnyAsync(x => x.UserId == adminUserId), Is.True);
+            Assert.That(await first.Set<M02User>().AnyAsync(x => x.TenantId != tenantId), Is.False);
+        }
 
         await using (var other = Open(otherTenantId))
         {
@@ -335,7 +338,7 @@ public sealed class M02AuthorizationTests
             HttpContext = new DefaultHttpContext
             {
                 User = new ClaimsPrincipal(new ClaimsIdentity(
-                    [new Claim("sub", $"admin-subject-{tenantId:N}")], "integration-test"))
+                    [new Claim("sub", tenantId.ToString()), new Claim("user_id", adminUserId.ToString())], "integration-test"))
             }
         };
         var access = new M02AccessService(db, new Scope(tenantId), http);
@@ -451,6 +454,7 @@ public sealed class M02AuthorizationTests
             {
                 RoleKey = "TenantAdmin", Name = "Tenant Admin", Description = "Tenant administration"
             });
+        await db.SaveChangesAsync();
         if (!await db.Set<M02SystemRolePermission>().AnyAsync(x =>
                 x.RoleKey == "TenantAdmin" && x.PermissionCode == "users.edit"))
             db.Add(new M02SystemRolePermission { RoleKey = "TenantAdmin", PermissionCode = "users.edit" });
@@ -462,12 +466,15 @@ public sealed class M02AuthorizationTests
     private static async Task<Guid> AddActiveAdmin(BerynxDbContext db, Guid id)
     {
         var userId = Guid.NewGuid();
+        db.Add(new M02IdentityUser { Id = id, UserName = $"admin-{id:N}@example.invalid",
+            NormalizedUserName = $"ADMIN-{id:N}@EXAMPLE.INVALID".ToUpperInvariant(),
+            Email = $"admin-{id:N}@example.invalid", EmailConfirmed = true });
         var role = await db.Set<M02Role>().SingleAsync(x => x.RoleKey == "TenantAdmin");
         db.Add(new M02User
         {
             TenantId = id, UserId = userId, Email = $"admin-{id:N}@example.invalid",
             DisplayName = "Tenant Admin", Status = "Active", Version = 1,
-            ProviderSubject = $"admin-subject-{id:N}"
+            IdentityUserId = id, ProviderSubject = id.ToString()
         });
         db.Add(new M02UserRole
         {

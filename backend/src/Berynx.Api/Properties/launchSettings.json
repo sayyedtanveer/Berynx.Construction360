@@ -1,3 +1,4 @@
+
 {
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
@@ -7,8 +8,7 @@
       "launchBrowser": false,
       "applicationUrl": "http://localhost:5000",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "ConnectionStrings__DefaultConnection": "Host=127.0.0.1;Port=5432;Database=berynx_construction_dev;Username=postgres;Password=YOUR_PASSWORD_HERE"
+        "ASPNETCORE_ENVIRONMENT": "Development"
       }
     }
   }

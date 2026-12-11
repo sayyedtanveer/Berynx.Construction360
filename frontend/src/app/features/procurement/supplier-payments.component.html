@@ -1,0 +1,170 @@
+<dialog appModal class="payment-drawer" aria-labelledby="supplier-payments-heading" (cancel)="dismiss($event)" (dismiss)="dismiss()">
+  <header class="payment-heading"><h2 id="supplier-payments-heading">Supplier payments</h2>
+    <button class="crystal-icon-button" type="button" aria-label="Close supplier payments" [disabled]="busy()" (click)="dismiss()"><app-icon name="close" /></button>
+  </header>
+  <nav class="crystal-tabs" aria-label="Supplier payments views">
+    @if (canView()) { <button type="button" [disabled]="busy()" [attr.aria-pressed]="mode() === 'register'" (click)="openRegister()">Payments and advances</button> }
+    @if (canPost()) { <button type="button" [disabled]="busy()" [attr.aria-pressed]="mode() === 'payment'" (click)="openPayment()">Record payment</button> }
+    @if (canConfigure()) { <button type="button" [disabled]="busy()" [attr.aria-pressed]="mode() === 'withholding'" (click)="openWithholding()">Withholding rules</button> }
+  </nav>
+  @if (notice()) { <p role="status" class="payment-message">{{ notice() }}</p> }
+  @if (error()) { <p role="alert" class="payment-error">{{ error() }}</p> }
+  @if (busy()) { <p role="status">Working…</p> }
+
+  @switch (mode()) {
+    @case ('register') {
+      @if (register(); as data) {
+        @for (payment of data.rows; track payment.supplierPaymentId) {
+          <article class="payment-card">
+            <header><strong>{{ payment.supplierName }}</strong><span class="status-chip">{{ payment.status }}</span></header>
+            <p>{{ payment.number }} · {{ payment.paymentDate | date:'mediumDate' }} · {{ payment.paymentMode }} · {{ payment.referenceNumber }}</p>
+            <dl class="payment-totals">
+              <div><dt>Gross</dt><dd>{{ payment.grossAmount | currency:'INR' }}</dd></div>
+              <div><dt>Withheld</dt><dd>{{ payment.tdsAmount | currency:'INR' }}</dd></div>
+              <div><dt>Net cash or bank</dt><dd>{{ payment.netBankAmount | currency:'INR' }}</dd></div>
+              <div><dt>Available advance</dt><dd>{{ payment.unallocatedAdvance | currency:'INR' }}</dd></div>
+            </dl>
+            <div class="payment-actions">
+              <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="openVoucher(payment)">View voucher</button>
+              @if (payment.status === 'Posted' && payment.unallocatedAdvance > 0 && canPost()) {
+                <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="openApplication(payment)">Apply advance</button>
+              }
+              @if (payment.status === 'Posted' && canReverse()) {
+                <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="openReversal(payment)">Reverse payment</button>
+              }
+            </div>
+          </article>
+        } @empty { <p>No supplier payments are available in your scope.</p> }
+        <div class="payment-actions">
+          <button class="crystal-secondary" type="button" (click)="openRegister(data.page - 1)" [disabled]="busy() || data.page <= 1">Previous</button>
+          <span>Page {{ data.page }} · {{ data.total }} payments</span>
+          <button class="crystal-secondary" type="button" (click)="openRegister(data.page + 1)" [disabled]="busy() || data.page * data.pageSize >= data.total">Next</button>
+        </div>
+      }
+    }
+    @case ('payment') {
+      @if (options(); as data) {
+        @if (!data.branches.length) { <p>Payment posting requires a branch assignment and cost access.</p> }
+        @else {
+          <app-guided-workflow [nextStep]="!draft.supplierPartyId || !draft.branchId
+            ? 'Choose the supplier and paying branch.'
+            : !draft.paymentDate || !draft.reference.trim() || !(draft.grossAmount > 0)
+              ? 'Enter the payment date, reference and gross amount.'
+              : !preview() ? 'Allocate any bills and review withholding.'
+              : !draft.confirmedPaid ? 'Verify the payment reference and net amount.'
+              : 'Review and post the verified payment.'"
+            help="Use the same bank or cash reference shown on the payment evidence." />
+          <form #paymentForm="ngForm" class="payment-form" (ngSubmit)="postPayment()">
+            <fieldset class="payment-fields" [disabled]="busy()">
+              <legend>Payment details</legend>
+              <label>Supplier<select [(ngModel)]="draft.supplierPartyId" (ngModelChange)="clearBills()" name="supplier" required>
+                <option value="">Choose a supplier</option>
+                @for (supplier of data.suppliers; track supplier.partyId) { <option [value]="supplier.partyId">{{ supplier.name }}</option> }
+              </select></label>
+              <label>Branch<select [(ngModel)]="draft.branchId" (ngModelChange)="clearBills()" name="branch" required>
+                <option value="">Choose a branch</option>
+                @for (branch of data.branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+              </select></label>
+              <label>Payment date<input type="date" [max]="today" name="date" [(ngModel)]="draft.paymentDate" (ngModelChange)="clearPaymentPreview()" required></label>
+              <label>Payment mode<select name="mode" [(ngModel)]="draft.paymentMode" (ngModelChange)="draft.confirmedPaid = false"><option>Bank</option><option>Cash</option></select></label>
+              <label>Bank reference or cash voucher reference<input name="reference" maxlength="100" [(ngModel)]="draft.reference" (ngModelChange)="draft.confirmedPaid = false" required></label>
+              <label>Gross payment<input name="gross" type="number" min="0.01" step="0.01" [(ngModel)]="draft.grossAmount" (ngModelChange)="clearPaymentPreview()" required></label>
+            </fieldset>
+            <fieldset class="payment-fields" [disabled]="busy()">
+              <legend>Apply to bills</legend>
+              <div class="payment-full"><button class="crystal-secondary" type="button" (click)="loadBills()" [disabled]="!draft.branchId || !draft.supplierPartyId">Find open bills</button></div>
+              @for (bill of bills(); track bill.supplierInvoiceId) {
+                <label>{{ bill.supplierInvoiceNumber }} · {{ bill.outstanding | currency:'INR' }} due
+                  <input type="number" min="0" step="0.01" [max]="bill.outstanding" [name]="'bill-' + bill.supplierInvoiceId" [(ngModel)]="allocation[bill.supplierInvoiceId]">
+                </label>
+              }
+              <p class="payment-full">Any gross amount left unallocated is recorded as a supplier advance.</p>
+            </fieldset>
+            <button class="crystal-secondary" type="button" [disabled]="busy() || !draft.grossAmount || !draft.branchId || !draft.supplierPartyId || !draft.paymentDate" (click)="previewPayment()">Review withholding</button>
+            @if (preview(); as result) {
+              <dl class="payment-totals">
+                <div><dt>Withholding</dt><dd>{{ result.tdsAmount | currency:'INR' }}</dd></div>
+                <div><dt>Net cash or bank</dt><dd>{{ result.netBankAmount | currency:'INR' }}</dd></div>
+                <div><dt>Approved rule</dt><dd>{{ result.category }} · {{ result.authorizationReference }}</dd></div>
+              </dl>
+              <label class="payment-check"><input type="checkbox" name="confirmed" [(ngModel)]="draft.confirmedPaid" [disabled]="busy()"> I verified the bank or cash payment reference.</label>
+            }
+            <button class="crystal-button" type="submit" [disabled]="busy() || paymentForm.invalid || !preview() || !draft.confirmedPaid">{{ busy() ? 'Saving…' : 'Post verified payment' }}</button>
+          </form>
+        }
+      }
+    }
+    @case ('apply') {
+      @if (selected(); as payment) {
+        <h3>Apply advance from {{ payment.number }}</h3>
+        <p>{{ payment.unallocatedAdvance | currency:'INR' }} available for {{ payment.supplierName }}.</p>
+        <form #advanceForm="ngForm" class="payment-form" (ngSubmit)="applyAdvance()">
+          <fieldset class="payment-fields" [disabled]="busy()">
+            <label class="payment-full">Supplier bill<select name="bill" [(ngModel)]="advance.supplierInvoiceId" required>
+              <option value="">Choose an open bill</option>
+              @for (bill of bills(); track bill.supplierInvoiceId) { <option [value]="bill.supplierInvoiceId">{{ bill.supplierInvoiceNumber }} · {{ bill.outstanding | currency:'INR' }}</option> }
+            </select></label>
+            <label>Application date<input name="date" type="date" [min]="payment.paymentDate" [max]="today" [(ngModel)]="advance.applicationDate" required></label>
+            <label>Amount<input name="amount" type="number" min="0.01" step="0.01" [max]="payment.unallocatedAdvance" [(ngModel)]="advance.amount" required></label>
+          </fieldset>
+          <button class="crystal-button" type="submit" [disabled]="busy() || advanceForm.invalid">Apply advance</button>
+        </form>
+      }
+    }
+    @case ('reverse') {
+      @if (selected(); as payment) {
+        <h3>Reverse {{ payment.number }}</h3>
+        <p>This posts an offsetting voucher and restores each bill allocation.</p>
+        <form #reversalForm="ngForm" class="payment-form" (ngSubmit)="reversePayment()">
+          <fieldset class="payment-fields" [disabled]="busy()">
+            <label>Reversal date<input type="date" name="date" [(ngModel)]="reversal.reversalDate" [min]="payment.paymentDate" [max]="today" required></label>
+            <label class="payment-full">Reason<textarea name="reason" [(ngModel)]="reversal.reason" maxlength="200" required></textarea></label>
+          </fieldset>
+          <button class="crystal-button payment-danger" type="submit" [disabled]="busy() || reversalForm.invalid || !reversal.reason.trim()">Post reversal</button>
+        </form>
+      }
+    }
+    @case ('withholding') {
+      @if (rules(); as data) {
+        <h3>Accountant-authorized withholding</h3>
+        @for (entry of data.rules; track entry.category + entry.effectiveFrom) {
+          <div class="payment-card"><strong>{{ entry.category }}</strong> · {{ entry.effectiveFrom | date:'mediumDate' }}
+            @if (entry.effectiveTo) { – {{ entry.effectiveTo | date:'mediumDate' }} }
+            <p>{{ entry.basis === 'Exempt' ? 'Explicit exemption' : 'Gross basis above payment threshold' }} · {{ entry.authorizationReference }}</p>
+          </div>
+        } @empty { <p>No authorized withholding rules are recorded.</p> }
+        <form #ruleForm="ngForm" class="payment-form" (ngSubmit)="addRule()">
+          <fieldset class="payment-fields" [disabled]="busy()">
+            <legend>Add an approved rule</legend>
+            <label>Supplier TDS category<input name="category" [(ngModel)]="rule.category" maxlength="48" required></label>
+            <label>Basis<select name="basis" [(ngModel)]="rule.basis"><option value="Exempt">Explicit exemption</option><option value="GrossAbovePaymentThreshold">Gross above a per-payment threshold</option></select></label>
+            <label>Effective from<input type="date" name="from" [(ngModel)]="rule.effectiveFrom" required></label>
+            <label>Effective until<input type="date" name="to" [(ngModel)]="rule.effectiveTo" [min]="rule.effectiveFrom"></label>
+            @if (rule.basis !== 'Exempt') {
+              <label>Threshold<input name="threshold" type="number" min="0" step="0.01" [(ngModel)]="rule.threshold" required></label>
+              <label>Approved rate %<input name="rate" type="number" min="0.0001" max="99.9999" step="0.0001" [(ngModel)]="rule.ratePercent" required></label>
+            }
+            <label class="payment-full">Accountant authorization reference<input name="authorization" [(ngModel)]="rule.authorizationReference" maxlength="200" required></label>
+          </fieldset>
+          <button class="crystal-button" type="submit" [disabled]="busy() || ruleForm.invalid">Save authorized rule</button>
+        </form>
+      }
+    }
+    @case ('voucher') {
+      @if (selected(); as payment) {
+        <article class="payment-card printable-payment">
+          <h3>Supplier payment voucher {{ payment.number }}</h3>
+          <p>{{ payment.supplierName }} · {{ payment.paymentDate | date:'mediumDate' }} · {{ payment.status }}</p>
+          <p>{{ payment.paymentMode }} reference {{ payment.referenceNumber }}</p>
+          <dl class="payment-totals">
+            <div><dt>Gross</dt><dd>{{ payment.grossAmount | currency:'INR' }}</dd></div>
+            <div><dt>Withholding</dt><dd>{{ payment.tdsAmount | currency:'INR' }}</dd></div>
+            <div><dt>Net</dt><dd>{{ payment.netBankAmount | currency:'INR' }}</dd></div>
+          </dl>
+          <p>Accounting voucher {{ payment.journalId }}</p>
+        </article>
+        <button class="crystal-secondary" type="button" (click)="printVoucher()">Print voucher</button>
+      }
+    }
+  }
+</dialog>

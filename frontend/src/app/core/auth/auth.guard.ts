@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthSessionService } from './auth-session.service';
 
-export const authGuard: CanActivateFn = (_route, state) => {
+export const authGuard = ((_route, state) => {
   const authSession = inject(AuthSessionService);
   const router = inject(Router);
 
@@ -16,4 +16,4 @@ export const authGuard: CanActivateFn = (_route, state) => {
           }),
     ),
   );
-};
+}) satisfies CanActivateFn;

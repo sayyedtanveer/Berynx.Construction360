@@ -21,4 +21,6 @@ ALTER TABLE m12_voucher
     REFERENCES m12_voucher ("TenantId", "VoucherId")
     ON DELETE RESTRICT;
 
+INSERT INTO "__EFMigrationsHistory" ("MigrationId","ProductVersion") VALUES ('20261127181300_P1M10PostedInvoiceReversal','10.0.15')
+ON CONFLICT ("MigrationId") DO NOTHING;
 COMMIT;

@@ -124,4 +124,69 @@ public sealed class M10RulesTests
         Assert.Throws<InvalidOperationException>(() => M10Rules.ValidateBillingGrouping("Monthly",
             new[] { (orderA, new DateOnly(2026, 5, 31)), (orderA, new DateOnly(2026, 6, 1)) }));
     }
+
+    [Test]
+    public void Charge_calculation_handles_gst_split_bill_of_supply_and_waiver_reason()
+    {
+        var intra = M10Rules.CalculateChargeAmounts(1000m, 18m, "CGST+SGST", "Tax invoice", false, null);
+        Assert.That(intra, Is.EqualTo((1000m, 90m, 90m, 0m, 1180m)));
+
+        var inter = M10Rules.CalculateChargeAmounts(1000m, 18m, "IGST", "Tax invoice", false, null);
+        Assert.That(inter, Is.EqualTo((1000m, 0m, 0m, 180m, 1180m)));
+
+        var bos = M10Rules.CalculateChargeAmounts(1000m, 18m, "CGST+SGST", "Bill of supply", false, null);
+        Assert.That(bos, Is.EqualTo((1000m, 0m, 0m, 0m, 1000m)));
+
+        var waived = M10Rules.CalculateChargeAmounts(1000m, 18m, "CGST+SGST", "Tax invoice", true, "Goodwill waiver");
+        Assert.That(waived, Is.EqualTo((0m, 0m, 0m, 0m, 0m)));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            M10Rules.CalculateChargeAmounts(1000m, 18m, "CGST+SGST", "Tax invoice", true, ""));
+        Assert.Throws<InvalidOperationException>(() =>
+            M10Rules.CalculateChargeAmounts(-1m, 18m, "CGST+SGST", "Tax invoice", false, null));
+    }
+
+    [Test]
+    public void Tcs_calculation_enforces_tenant_config_threshold_exemption_and_override()
+    {
+        var d = new DateOnly(2026, 6, 15);
+        var disabled = M10Rules.CalculateTcs(false, 0m, 0m, true, d, null, null, 0m, 100000m, null, null);
+        Assert.That(disabled.TcsAmount, Is.Zero);
+        Assert.Throws<InvalidOperationException>(() =>
+            M10Rules.CalculateTcs(false, 0m, 0m, true, d, null, null, 0m, 100000m, true, "force"));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            M10Rules.CalculateTcs(true, 0m, 0.1m, true, d, null, null, 0m, 100000m, null, null));
+
+        // Crossing 50,00,000 threshold: prior 49,50,000 + current 1,00,000 => 50,000 taxable base @ 0.1% = 50.00
+        var crossing = M10Rules.CalculateTcs(true, 5000000m, 0.1m, true, d, null, null, 4950000m, 100000m, null, null);
+        Assert.That(crossing.TcsBase, Is.EqualTo(50000m));
+        Assert.That(crossing.TcsAmount, Is.EqualTo(50m));
+        Assert.That(crossing.Applied, Is.True);
+
+        // Exempt customer
+        var exempt = M10Rules.CalculateTcs(true, 5000000m, 0.1m, true, d, d.AddDays(10), "EX-01", 6000000m, 100000m, null, null);
+        Assert.That(exempt.TcsAmount, Is.Zero);
+
+        // Override requires reason
+        Assert.Throws<InvalidOperationException>(() =>
+            M10Rules.CalculateTcs(true, 5000000m, 0.1m, false, d, null, null, 6000000m, 100000m, true, ""));
+        var overridden = M10Rules.CalculateTcs(true, 5000000m, 0.1m, false, d, null, null, 6000000m, 100000m, true, "CA confirmed");
+        Assert.That(overridden.TcsAmount, Is.EqualTo(100m));
+        Assert.That(overridden.Overridden, Is.True);
+    }
+
+    [Test]
+    public void Irn_portal_cancellation_enforces_window_and_unblocks_invoice_cancellation()
+    {
+        var ackAt = new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero);
+        Assert.DoesNotThrow(() => M10Rules.RequireIrnCancellableOnPortal(
+            "Posted", "IRN123", ackAt, null, 24, ackAt.AddHours(12), "Wrong quantity"));
+        Assert.Throws<InvalidOperationException>(() => M10Rules.RequireIrnCancellableOnPortal(
+            "Posted", "IRN123", ackAt, null, 24, ackAt.AddHours(25), "Too late"));
+        Assert.Throws<InvalidOperationException>(() => M10Rules.RequireIrnCancellableOnPortal(
+            "Posted", "IRN123", ackAt, ackAt.AddHours(1), 24, ackAt.AddHours(2), "Already done"));
+
+        Assert.DoesNotThrow(() => M10Rules.RequireCancellablePostedInvoice("Posted", true, false, true, true));
+    }
 }

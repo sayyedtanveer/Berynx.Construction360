@@ -1,0 +1,177 @@
+<section class="crystal-card sourcing" aria-label="Supplier sourcing">
+  <h2>Supplier offers</h2>
+  <p>Compare recorded terms in the product base unit. Select the delivery site in the PO to check restricted service areas.</p>
+  @if (!contextual()) {
+    <app-search-select label="Branch" [options]="branchOptions()" [(ngModel)]="branchId" />
+  }
+  <div class="fields">
+    @if (!contextual()) {
+      <app-search-select label="Product" [options]="productOptions()" [(ngModel)]="productId" />
+      @if (canCompare()) {
+        <label>Quantity in product base unit<input type="number" min="0.0001" step="any" [(ngModel)]="quantity"></label>
+        <label>Delivery date<input type="date" [(ngModel)]="deliveryDate"></label>
+      }
+    } @else {
+      <p>{{ quantity }} units · {{ deliveryDate | date:'mediumDate' }}</p>
+    }
+    <app-search-select label="Supplier" [options]="supplierOptions()" [(ngModel)]="supplierId" />
+  </div>
+  <button type="button" class="crystal-secondary" [disabled]="!branchId || busy()" (click)="load()">{{ canCompare() ? 'Compare offers' : 'Load offers' }}</button>
+  @if (canManage()) {
+    <button type="button" class="crystal-secondary" [disabled]="!branchId" (click)="edit()">Add supplier offer</button>
+  }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (canManage() && !contextual()) {
+    <details class="workbook"><summary>Supplier offer Excel workbook</summary>
+      <p>Use the template to add offers. Export existing offers for updates and keep their row references intact.</p>
+      <div class="offer-actions">
+        <button type="button" class="crystal-secondary" [disabled]="!branchId || workbookBusy()" (click)="downloadWorkbook(false)">Download template</button>
+        <button type="button" class="crystal-secondary" [disabled]="!branchId || workbookBusy()" (click)="downloadWorkbook(true)">Export existing offers</button>
+        <button type="button" class="crystal-secondary" [disabled]="!branchId" (click)="loadWorkbookHistory()">Import history</button>
+      </div>
+      <label>Workbook <input type="file" accept=".xlsx" [disabled]="workbookBusy()" (change)="changeWorkbook($any($event.target).files?.item(0) ?? null)"></label>
+      @if (workbookHistory(); as batches) {
+        <ul aria-label="Confirmed import batches">
+          @for (batch of batches; track batch.batchId) {
+            <li>{{ batch.confirmedAt | date:'medium' }} · {{ batch.created }} created · {{ batch.updated }} updated</li>
+          } @empty {
+            <li>No confirmed workbook imports in this branch.</li>
+          }
+        </ul>
+      }
+      <div class="offer-actions">
+        <button type="button" class="crystal-secondary" [disabled]="!branchId || !workbookFile || workbookBusy()" (click)="importWorkbook(false)">Preview workbook</button>
+        <button type="button" class="crystal-primary" [disabled]="!canConfirmWorkbook() || workbookBusy()" (click)="importWorkbook(true)">Confirm import</button>
+      </div>
+      @if (workbookErrors().length) {
+        <ul role="alert">@for (item of workbookErrors(); track $index) { <li>Row {{ item.rowNumber }} · {{ item.message }}</li> }</ul>
+      }
+      @if (workbookPreview(); as preview) {
+        <p role="status">{{ preview.rows }} rows ready for confirmation.</p>
+        <ul>@for (row of preview.changes; track row.rowNumber) {
+          <li>Row {{ row.rowNumber }} · {{ row.action }} · {{ row.supplier }} · {{ row.productCode }}
+            @if (row.plant) { · {{ row.plant }} } · {{ row.rate | currency:'INR' }} / {{ row.purchaseUnitCode }} · {{ row.effectiveFrom }}</li>
+        }</ul>
+      }
+    </details>
+  }
+  @if (draft; as offer) {
+    <div class="fields" aria-label="Offer details">
+      <app-search-select label="Supplier" [options]="supplierOptions()" [(ngModel)]="offer.supplierPartyId" />
+      <app-search-select label="Product" [options]="productOptions()" [(ngModel)]="offer.productId" />
+      <label>Plant<select [(ngModel)]="offer.plantId"><option [ngValue]="null">Any approved plant</option>
+        @for (plant of plants(); track plant.plantId) { @if (plant.supplierPartyId === offer.supplierPartyId) {
+          <option [value]="plant.plantId">{{ plant.name }}</option>
+        } }</select></label>
+      <label>Purchase unit<input [(ngModel)]="offer.purchaseUnitCode"></label>
+      <label>Agreed unit rate<input type="number" min="0" step="any" [(ngModel)]="offer.rate"></label>
+      <label>Minimum quantity<input type="number" min="0" step="any" [(ngModel)]="offer.minimumQuantity"></label>
+      <label>Effective from<input type="date" [(ngModel)]="offer.effectiveFrom"></label>
+      <label>Effective to<input type="date" [(ngModel)]="offer.effectiveTo"></label>
+      <label>Lead time (days)<input type="number" min="0" [(ngModel)]="offer.leadTimeDays"></label>
+      <label>Payment terms<input [(ngModel)]="offer.paymentTerms"></label>
+      <label>Service area<input [(ngModel)]="offer.serviceArea"></label>
+      <label>Recorded availability<select [(ngModel)]="offer.availability">
+        <option value="Unknown">Unknown</option><option value="Confirmed">Confirmed</option><option value="Unavailable">Unavailable</option>
+      </select></label>
+      @for (cost of costs; track cost[0]) {
+        <label>{{ cost[1] }}<input type="number" min="0" step="0.01" [(ngModel)]="offer[cost[0]]"></label>
+      }
+      <label><input type="checkbox" [(ngModel)]="offer.active"> Active</label>
+      <label><input type="checkbox" [(ngModel)]="offer.preferred"> Preferred</label>
+    </div>
+    <button type="button" class="crystal-primary" [disabled]="busy()" (click)="save()">Save offer</button>
+    <button type="button" class="crystal-secondary" (click)="draft = null">Cancel</button>
+  }
+  @if (offers().length) {
+    <label class="sort">Sort offers
+      <select [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)">
+        <option value="landedCost">Landed cost</option><option value="normalizedBaseRate">Agreed rate per base unit</option>
+        <option value="leadTimeDays">Lead time</option><option value="supplierName">Supplier</option>
+        <option value="plantName">Plant</option><option value="paymentTerms">Payment terms</option>
+        <option value="status">Offer status</option><option value="preferred">Preferred supplier first</option>
+      </select>
+    </label>
+    <div class="comparison-table crystal-table-region" tabindex="0" role="region" aria-label="Supplier price comparison">
+      <table>
+        <caption>Supplier offers for the selected criteria</caption>
+        <thead><tr><th scope="col">Supplier and plant</th><th scope="col">Status</th><th scope="col">Agreed unit rate</th>
+          <th scope="col">Landed cost</th><th scope="col">Cost per base unit</th><th scope="col">Commercial terms</th></tr></thead>
+        <tbody>
+          @for (offer of sortedOffers(); track offer.offerId) {
+            <tr>
+              <th scope="row">{{ offer.supplierName }}<small>{{ offer.productName }} · {{ offer.plantName || 'Supplier level' }}</small></th>
+              <td>{{ offer.status }} @if (offer.preferred) { <small>Preferred supplier</small> }</td>
+              <td class="money">{{ offer.rate | currency:'INR' }} / {{ offer.purchaseUnitCode }}
+                @if (isLowestRate(offer)) { <small>Lowest agreed rate per base unit</small> }
+              </td>
+              <td class="money">
+                <strong>{{ offer.landedCost == null ? 'Unknown' : (offer.landedCost | currency:'INR') }}</strong>
+                @if (eligible(offer) && lowest !== null && offer.landedCost === lowest && productId && quantity) { <small>Lowest comparable</small> }
+              </td>
+              <td class="money">{{ offer.effectiveUnitCost == null ? 'Unknown' : (offer.effectiveUnitCost | currency:'INR') }}</td>
+              <td><ng-container [ngTemplateOutlet]="offerDetails" [ngTemplateOutletContext]="{ $implicit: offer }" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <div class="offers">
+    @for (offer of sortedOffers(); track offer.offerId) {
+      <article class="crystal-card">
+        <h3>{{ offer.supplierName }}</h3>
+        <p>{{ offer.productName }} · {{ offer.plantName || 'Supplier level' }}</p>
+        <p>{{ offer.status }} @if (offer.preferred) { · Preferred }</p>
+        <p>Agreed {{ offer.rate | currency:'INR' }} / {{ offer.purchaseUnitCode }}</p>
+        @if (isLowestRate(offer)) { <small>Lowest agreed rate per base unit</small> }
+        @if (offer.landedCost != null) {
+          <p><strong>{{ offer.landedCost | currency:'INR' }}</strong> landed
+            @if (eligible(offer) && offer.landedCost === lowest && productId && quantity) { · Lowest comparable }</p>
+          <p>{{ offer.effectiveUnitCost | currency:'INR' }} per unit</p>
+        } @else {
+          <p>Landed cost unknown</p>
+        }
+        <ng-container [ngTemplateOutlet]="offerDetails" [ngTemplateOutletContext]="{ $implicit: offer }" />
+      </article>
+    }
+  </div>
+  <ng-template #offerDetails let-offer>
+    <details><summary>Commercial details</summary>
+      <dl class="charges">
+        <dt>Payment terms</dt><dd>{{ offer.paymentTerms || 'Unrecorded' }}</dd>
+        @if (offer.expectedContribution != null) {
+          <dt>Estimated contribution before other order costs</dt>
+          <dd>{{ offer.expectedContribution | currency:'INR' }}
+            @if (offer.expectedMarginPercent != null) { · {{ offer.expectedMarginPercent }}% }
+          </dd>
+        }
+        <dt>Lead time</dt><dd>{{ offer.leadTimeDays == null ? 'Unrecorded' : offer.leadTimeDays + ' days' }}</dd>
+        <dt>Effective from</dt><dd>{{ offer.effectiveFrom | date:'mediumDate' }}</dd>
+        <dt>Effective to</dt><dd>{{ offer.effectiveTo ? (offer.effectiveTo | date:'mediumDate') : 'Open ended' }}</dd>
+        @for (cost of costs; track cost[0]) {
+          <dt>{{ cost[1] }}</dt><dd>{{ offer[cost[0]] == null ? 'Unknown' : (offer[cost[0]] | currency:'INR') }}</dd>
+        }
+      </dl>
+    </details>
+    <button type="button" class="crystal-secondary" (click)="loadHistory(offer)">Show posted purchase rates</button>
+    @if (purchaseHistory()[offer.offerId]; as history) {
+      <ul>
+        @for (row of history; track $index) {
+          <li>{{ row.invoiceDate | date:'mediumDate' }} · {{ row.rate | currency:'INR' }} / {{ row.unit }}</li>
+        } @empty {
+          <li>No matched posted supplier bills in this branch.</li>
+        }
+      </ul>
+    }
+    <div class="offer-actions">
+      @if (selectable(offer)) {
+        <button type="button" class="crystal-primary" (click)="selected.emit(offer)">Use agreed rate</button>
+      }
+      @if (canManage() && offer.canEdit) {
+        <button type="button" class="crystal-secondary" (click)="edit(offer)">Edit offer</button>
+      }
+    </div>
+  </ng-template>
+</section>

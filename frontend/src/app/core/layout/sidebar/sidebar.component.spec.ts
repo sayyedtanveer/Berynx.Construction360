@@ -6,9 +6,9 @@ import { ApiClient } from '../../api/api-client.service';
 import { SidebarComponent } from './sidebar.component';
 
 describe('SidebarComponent licensing navigation', () => {
-  async function render(modules: string[], permissions: string[]) {
+  async function render(modules: string[], permissions: string[], platform = false) {
     const api = {
-      get: vi.fn(() => of({ modules, permissions })),
+      get: vi.fn((path: string) => of(path === 'auth/session' ? { platform } : { modules, permissions })),
     };
     await TestBed.configureTestingModule({
       imports: [SidebarComponent],
@@ -38,6 +38,12 @@ describe('SidebarComponent licensing navigation', () => {
     fixture.detectChanges();
     expect(element.textContent).toContain('All Customers');
     expect(element.textContent).not.toContain('Plans & modules');
+  });
+
+  it('shows platform links for a trusted platform session without a PLATFORM module entitlement', async () => {
+    const { element } = await render([], [], true);
+    expect(element.querySelector('a[href="/setup/platform"]')).not.toBeNull();
+    expect(element.querySelector('a[href="/setup/plans"]')).not.toBeNull();
   });
 
   it('hides a licensed module when the user lacks its view permission', async () => {

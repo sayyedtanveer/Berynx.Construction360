@@ -1,0 +1,72 @@
+@use '../../../styles/breakpoints' as bp;
+
+.workspace { max-width: var(--page-max-width); margin: auto; padding: var(--page-padding); }
+.page-head, .drawer header, .action-row, .filters { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.page-head { margin-block-end: var(--space-5); }
+.muted, small { color: var(--text-secondary); }
+.filters { justify-content: flex-start; margin-block-end: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--surface-glass); }
+.filters input { inline-size: min(22rem, 100%); }
+.filters :is(input, select, button) { min-block-size: var(--height-button-sm); }
+table { min-inline-size: 42rem; }
+th { white-space: nowrap; color: var(--text-secondary); height: var(--height-button-sm); }
+td small { display: block; margin-block-start: var(--space-1); }
+.crystal-table-region { margin-block-end: var(--space-4); }
+.empty, .loading { padding: var(--space-6); text-align: center; color: var(--text-secondary); }
+.error { color: var(--danger); padding-block: var(--space-2); }
+.text-button { color: var(--brand); background: transparent; min-block-size: var(--space-6); text-align: start; }
+.text-button:hover { text-decoration: underline; }
+
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 58rem);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-inline-start: 1px solid var(--border-default);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xl);
+  padding: 0 var(--space-6) var(--space-5);
+  overscroll-behavior: contain;
+}
+.drawer::backdrop { background: var(--overlay); }
+.drawer > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: var(--space-4);
+  margin-block-end: var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-default);
+}
+.drawer.detail { width: min(100%, 42rem); }
+.drawer form, .field-section { display: grid; gap: var(--space-3); }
+.field-section { min-inline-size: 0; border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: var(--space-3); }
+legend { padding-inline: var(--space-2); font-weight: var(--font-weight-semibold); color: var(--text-heading); }
+.parties { grid-template-columns: 2fr 1fr 1fr; }
+.terms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.full { grid-column: 1 / -1; }
+.quote-line { display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--surface-glass); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.quote-line header { justify-content: space-between; }
+.line-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 9rem)); gap: var(--space-2); }
+.charge-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 7rem) auto; gap: var(--space-2); align-items: end; }
+.field-section > button { justify-self: start; }
+.drawer label { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.drawer textarea { min-block-size: var(--space-16); resize: vertical; }
+.drawer footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; justify-content: end; gap: var(--space-2); padding-block: var(--space-3); background: var(--surface); border-top: 1px solid var(--border-default); }
+.detail h3 { margin-block: var(--space-5) var(--space-2); }
+.line, .timeline, .summary { padding-block: var(--space-2); border-bottom: 1px solid var(--border-light); }
+.line small, .timeline small { display: block; }
+.summary, .line b { font-variant-numeric: tabular-nums; }
+.summary p { display: flex; justify-content: space-between; padding: var(--space-2); }
+.grand { border-top: 1px solid var(--border-medium); font-weight: var(--font-weight-semibold); }
+.action-row { justify-content: start; margin-block-start: var(--space-3); }
+.danger { margin-inline-start: auto; }
+@media (max-width: bp.$compact) {
+  .drawer { padding-inline: var(--space-4); }
+  .parties { grid-template-columns: minmax(0, 1fr); }
+  .charge-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

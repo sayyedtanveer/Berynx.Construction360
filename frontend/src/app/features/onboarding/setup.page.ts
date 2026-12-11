@@ -1,14 +1,21 @@
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { HttpContext } from '@angular/common/http';
+import { IconComponent } from '../../shared/ui/icon.component';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client.service';
+import { firstValidationMessage, HANDLE_READ_ERROR_LOCALLY } from '../../core/http/api-error.interceptor';
 import { forms, Group, steps, titles } from './setup-fields';
+import { ModuleAccessComponent, CatalogueModule } from './module-access.component';
+import { moduleDisplayName } from '../../core/layout/navigation-catalogue';
+
+import { TenantLicencePanelComponent, type LicenceView } from './tenant-licence-panel.component';
 
 type Row = Record<string, any>;
 @Component({
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, NgTemplateOutlet, RouterLink, ModuleAccessComponent, IconComponent, TenantLicencePanelComponent],
   templateUrl: './setup.page.html',
   styleUrl: './setup.page.scss',
 })
@@ -17,6 +24,7 @@ export class SetupPage implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private cd = inject(ChangeDetectorRef);
+  private readonly document = inject(DOCUMENT);
   page = this.route.snapshot.data['page'] as string;
   titles = titles;
   steps = steps;
@@ -24,13 +32,30 @@ export class SetupPage implements OnInit {
   model: Record<string, Row[]> = {};
   state: Row = {};
   session: Row = {};
+  canImportMasters = false;
   tenants: Row[] = [];
   plans: Row[] = [];
   modules: Row[] = [];
   addonModules: Row[] = [];
+  licenceCatalogue: CatalogueModule[] = [];
+  provisionStep = 1;
   tenantDetail: Row | null = null;
-  tenantAudit: Row[] = [];
+  tenantAudit: Row[] | null = null;
+  firstInvitation: Row | null = null;
+  activationLink = "";
   selectedTenant: Row | null = null;
+  licenceView: LicenceView = 'overview';
+  readonly licenceActions = [
+    { id: 'activate', label: 'Activate', needsEnd: true },
+    { id: 'renew', label: 'Renew', needsEnd: true },
+    { id: 'suspend', label: 'Suspend', needsEnd: false },
+    { id: 'reactivate', label: 'Reactivate', needsEnd: true },
+    { id: 'cancel', label: 'Cancel subscription', needsEnd: false },
+  ];
+  selectedLicenceAction = '';
+  licenceOperation: 'plan' | 'lifecycle' | null = null;
+  licenceNeedsRefresh = false;
+  private savedAssignment: Row = {};
   assignment: Row = {};
   actionReason = '';
   actionEndsAt = '';
@@ -71,26 +96,16 @@ export class SetupPage implements OnInit {
   async load() {
     this.loading = true;
     this.error = '';
+    this.canImportMasters = false;
     try {
       this.session = await firstValueFrom(this.api.get<Row>('auth/session'));
-      if (this.page === 'home') {
-        const destination = this.session['platform']
-          ? 'platform'
-          : this.session['admin']
-            ? 'wizard'
-            : this.session['accounts']
-              ? 'openings'
-              : null;
-        if (destination) await this.router.navigateByUrl('/setup/' + destination);
-        else throw Error('Your identity has no onboarding role.');
-        return;
-      }
       if (this.page === 'platform' || this.page === 'create' || this.page === 'plans') {
         if (!this.session['platform']) throw Error('Platform administrator access is required.');
         [this.plans, this.modules] = await Promise.all([
           firstValueFrom(this.api.get<Row[]>('platform/plans')),
           firstValueFrom(this.api.get<Row[]>('platform/modules')),
         ]);
+        this.licenceCatalogue = this.modules as CatalogueModule[];
         this.addonModules = this.modules.filter((module) => !module['isCore'] && module['isActive']);
         if (
           this.page === 'plans' &&
@@ -117,10 +132,19 @@ export class SetupPage implements OnInit {
           this.tenants = await firstValueFrom(
             this.api.get<Row[]>('platform/tenants?page=' + this.pageNumber),
           );
+          const createdId = this.route.snapshot.queryParamMap?.get('tenant');
+          if (createdId) await this.openTenant({ tenantId: createdId });
         }
       } else {
         if (!this.session['admin'] && !(this.page === 'openings' && this.session['accounts']))
           throw Error('You do not have permission to open this screen.');
+        if (this.page === 'wizard') {
+          const access = await firstValueFrom(this.api.get<{ modules?: string[]; permissions?: string[] }>(
+            'm02/context', new HttpContext().set(HANDLE_READ_ERROR_LOCALLY, true),
+          )).catch(() => null);
+          this.canImportMasters = access?.modules?.includes('M03') === true &&
+            access.permissions?.includes('masters.view') === true && access.permissions.includes('masters.import');
+        }
         this.state = await firstValueFrom(
           this.api.get<Row>(
             this.page === 'usage'
@@ -159,6 +183,7 @@ export class SetupPage implements OnInit {
   }
   fail(e: any) {
     this.error =
+      firstValidationMessage(e?.error) ??
       e?.error?.detail ??
       e?.error?.title ??
       (e?.status === 401
@@ -236,7 +261,45 @@ export class SetupPage implements OnInit {
         return m[this.page];
     }
   }
+  includedModules(planCode: string): string[] {
+    return this.plans.find(plan => plan['planCode'] === planCode)?.['includedModules'] ?? [];
+  }
+
+  changeBasePlan(record: Row, field: 'plan' | 'planCode', planCode: string): void {
+    record[field] = planCode;
+    record['addOnModules'] = this.eligibleAddOns(planCode, record['addOnModules']);
+  }
+
+  eligibleAddOns(planCode: string, selected: string[] = []): string[] {
+    const included = new Set(this.includedModules(planCode));
+    return selected.filter(code => !included.has(code) &&
+      this.addonModules.some(module => module['moduleCode'] === code));
+  }
+
+  moduleName(code: string): string {
+    return moduleDisplayName(code, this.modules.find(module => module['moduleCode'] === code)?.['name']);
+  }
+
+  planDisplayName(code: string | null | undefined): string {
+    return this.plans.find(plan => plan['planCode'] === code)?.['name'] || code || 'No plan assigned';
+  }
+
+  planModuleNames(codes: string[]): string {
+    return codes.map(code => this.moduleName(code)).join(', ');
+  }
+
+  setProvisionStep(step: number): void {
+    this.provisionStep = step;
+    this.document.defaultView?.requestAnimationFrame(() =>
+      this.document.getElementById('provision-stage')?.focus());
+  }
+
+  effectiveModules(record: Row): string[] {
+    return [...new Set([...this.includedModules(record['plan']), ...(record['addOnModules'] ?? [])])];
+  }
+
   async save() {
+    if (this.busy || (this.page === 'create' && this.provisionStep !== 3)) return;
     this.busy = true;
     this.error = '';
     this.notice = '';
@@ -249,10 +312,10 @@ export class SetupPage implements OnInit {
             name: r['name'],
             plan: r['plan'],
             adminEmail: r['adminEmail'],
-            addOnModules: r['addOnModules'] ?? [],
+            addOnModules: this.eligibleAddOns(r['plan'], r['addOnModules']),
           }),
         );
-        await this.router.navigateByUrl('/setup/platform');
+        await this.router.navigate(['/setup/platform'], { queryParams: { tenant: this.requestId } });
         return;
       }
       await firstValueFrom(
@@ -331,29 +394,22 @@ export class SetupPage implements OnInit {
     await this.subscriptionAction('suspend');
   }
   async openTenant(tenant: Row) {
+    if (this.busy) return;
+    this.tenantDetail = null;
+    this.tenantAudit = null;
+    this.firstInvitation = null;
+    this.notice = '';
+    this.licenceView = 'overview';
+    this.selectedLicenceAction = '';
+    this.actionReason = '';
+    this.licenceNeedsRefresh = false;
     this.selectedTenant = tenant;
+    this.activationLink = '';
     this.busy = true;
     this.error = '';
     try {
-      const id = tenant['tenantId'];
-      [this.tenantDetail, this.tenantAudit] = await Promise.all([
-        firstValueFrom(this.api.get<Row>('platform/tenants/' + id)),
-        firstValueFrom(this.api.get<Row[]>('platform/tenants/' + id + '/audit')),
-      ]);
-      const subscription = this.tenantDetail['subscription'];
-      const addons = (this.tenantDetail['entitlements'] ?? [])
-        .filter((entitlement: Row) => entitlement['source'] === 'AddOn' && entitlement['isEnabled'])
-        .map((entitlement: Row) => entitlement['moduleCode']);
-      this.assignment = {
-        planCode: subscription?.planCode ?? '',
-        addOnModules: addons,
-        startsAt: this.toLocalInput(subscription?.startsAt ?? new Date()),
-        endsAt: subscription?.endsAt ? this.toLocalInput(subscription.endsAt) : '',
-        status: subscription?.status === 'Trial' ? 'Trial' : 'Active',
-        version: subscription?.version ?? 0,
-        reason: '',
-      };
-      this.actionEndsAt = this.assignment['endsAt'];
+      await this.readTenantDetails(tenant['tenantId']);
+      this.focusTenantElement('tenant-detail-heading');
     } catch (e) {
       this.fail(e);
     } finally {
@@ -361,32 +417,112 @@ export class SetupPage implements OnInit {
       this.cd.markForCheck();
     }
   }
-  usageRows(): { label: string; used: number; limit: number }[] {
-    const usage = this.tenantDetail?.['usage'];
-    if (!usage) return [];
-    return [
-      { label: 'Users', used: usage['users'], limit: usage['quotas']['users'] },
-      { label: 'Storage bytes', used: usage['storageBytes'], limit: usage['quotas']['storageBytes'] },
-      { label: 'Documents this month', used: usage['documents'], limit: usage['quotas']['documents'] },
-      { label: 'Messages this month', used: usage['messages'], limit: usage['quotas']['messages'] },
-      { label: 'API requests this month', used: usage['apiRequests'], limit: usage['quotas']['apiRequests'] },
-    ];
+  closeTenant(): void {
+    const id = this.selectedTenant?.['tenantId'];
+    this.selectedTenant = this.tenantDetail = this.firstInvitation = null;
+    this.tenantAudit = null;
+    this.activationLink = '';
+    this.notice = '';
+    if (id) this.focusTenantElement('tenant-trigger-' + id);
   }
+
+  private focusTenantElement(id: string): void {
+    this.document.defaultView?.requestAnimationFrame(() => this.document.getElementById(id)?.focus());
+  }
+
+  get currentLicenceAction() {
+    return this.availableLicenceActions.find(action => action.id === this.selectedLicenceAction);
+  }
+
+  get planEditRestriction(): string {
+    const status = this.tenantDetail?.['status'];
+    if (status === 'Cancelled') return 'This tenant’s subscription is cancelled.';
+    if (status === 'Suspended' && this.tenantDetail?.['subscription'])
+      return 'Reactivate the subscription in Lifecycle before changing its plan.';
+    return '';
+  }
+
+  get availableLicenceActions() {
+    const status = this.tenantDetail?.['status'];
+    if (status === 'Cancelled') return [];
+    return this.licenceActions.filter(action => {
+      if (action.id === 'cancel') return true;
+      if (status === 'Suspended') return action.id === 'reactivate';
+      if (action.id === 'activate') return status === 'Trial';
+      return action.id !== 'reactivate';
+    });
+  }
+
+  openLicenceLifecycle(): void {
+    this.licenceView = 'lifecycle';
+    this.selectedLicenceAction = this.tenantDetail?.['status'] === 'Trial' ? 'activate' : '';
+    this.focusTenantElement('licence-action');
+  }
+
+  get planChanged(): boolean {
+    const current = this.tenantDetail?.['subscription'];
+    if (!this.assignment['planCode']) return false;
+    if (!current) return true;
+    const planVersion = this.plans.find(plan => plan['planCode'] === this.assignment['planCode'])?.['version'];
+    return this.assignment['planCode'] !== this.savedAssignment['planCode'] ||
+      this.assignment['startsAt'] !== this.savedAssignment['startsAt'] ||
+      this.assignment['endsAt'] !== this.savedAssignment['endsAt'] ||
+      JSON.stringify([...this.assignment['addOnModules']].sort()) !==
+        JSON.stringify([...this.savedAssignment['addOnModules']].sort()) ||
+      (planVersion != null && current.planVersion != null && planVersion !== current.planVersion);
+  }
+
   async assignSubscription() {
-    if (!this.selectedTenant) return;
+    if (!this.selectedTenant || this.busy || this.licenceNeedsRefresh || this.planEditRestriction || !this.planChanged ||
+        !this.assignment['reason']?.trim() || !this.assignment['startsAt'] || !this.assignment['endsAt']) return;
     this.busy = true;
+    this.licenceOperation = 'plan';
     this.error = '';
+    this.notice = '';
     try {
       const id = this.selectedTenant['tenantId'];
-      await firstValueFrom(
-        this.api.put('platform/tenants/' + id + '/subscription', {
+      const current = this.tenantDetail?.['subscription'];
+      const result = await firstValueFrom(
+        this.api.put<Row, Row>('platform/tenants/' + id + '/subscription', {
           ...this.assignment,
-          startsAt: new Date(this.assignment['startsAt']).toISOString(),
-          endsAt: new Date(this.assignment['endsAt']).toISOString(),
+          startsAt: this.assignment['startsAt'] === this.savedAssignment['startsAt'] && current?.startsAt
+            ? current.startsAt : new Date(this.assignment['startsAt']).toISOString(),
+          endsAt: this.assignment['endsAt'] === this.savedAssignment['endsAt'] && current?.endsAt
+            ? current.endsAt : new Date(this.assignment['endsAt']).toISOString(),
         }),
       );
-      this.notice = 'Plan and module entitlements updated.';
+      this.notice = result?.['unchanged'] ? 'No plan changes to save.' : 'Plan and module access saved.';
       await this.loadTenantAfterMutation();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.licenceOperation = null;
+      this.busy = false;
+      this.cd.markForCheck();
+    }
+  }
+  async invitationAction(action: 'resend' | 'copy') {
+    const tenant = this.selectedTenant;
+    if (!tenant || this.busy) return;
+    this.busy = true;
+    this.error = '';
+    this.notice = '';
+    this.activationLink = '';
+    try {
+      const path = 'platform/tenants/' + tenant['tenantId'] + '/first-invitation';
+      const result = await firstValueFrom(this.api.post<Row, Record<string, never>>(path + '/' + action, {}));
+      if (action === 'copy' && result['activationUrl']) {
+        this.activationLink = result['activationUrl'];
+        try {
+          await navigator.clipboard.writeText(this.activationLink);
+          this.notice = 'Activation link copied.';
+        } catch {
+          this.notice = 'Select the activation link below to copy it.';
+        }
+      } else {
+        this.notice = 'Invitation queued for delivery.';
+      }
+      this.firstInvitation = await this.readSupplement<Row>(path);
     } catch (e) {
       this.fail(e);
     } finally {
@@ -395,31 +531,49 @@ export class SetupPage implements OnInit {
     }
   }
   async subscriptionAction(action: string) {
-    if (!this.selectedTenant) return;
+    const choice = this.availableLicenceActions.find(item => item.id === action);
+    if (!this.selectedTenant || !choice || this.busy || this.licenceNeedsRefresh ||
+        !this.actionReason.trim() || (choice.needsEnd && !this.actionEndsAt)) return;
+    this.licenceOperation = 'lifecycle';
     this.busy = true;
     this.error = '';
+    this.notice = '';
     try {
       const id = this.selectedTenant['tenantId'];
       const subscription = this.tenantDetail?.['subscription'];
-      await firstValueFrom(
-        this.api.post('platform/tenants/' + id + '/subscription/' + action, {
+      const result = await firstValueFrom(
+        this.api.post<Row, Row>('platform/tenants/' + id + '/subscription/' + action, {
           version: subscription?.version ?? 0,
           reason: this.actionReason,
-          endsAt: this.actionEndsAt ? new Date(this.actionEndsAt).toISOString() : null,
+          endsAt: choice.needsEnd ? new Date(this.actionEndsAt).toISOString() : null,
         }),
       );
       this.actionReason = '';
-      this.notice = 'Subscription ' + action + ' applied.';
+      const messages: Record<string, string> = {
+        activate: 'Subscription activated.', reactivate: 'Subscription reactivated.',
+        renew: 'Subscription renewed.', suspend: 'Subscription suspended.', cancel: 'Subscription cancelled.',
+      };
+      this.notice = result?.['unchanged'] ? 'Subscription is already in the requested state.' : messages[action];
+      const detail = this.tenantDetail;
+      if (detail && result?.['status']) {
+        this.tenantDetail = { ...detail, status: result['status'], subscription: { ...subscription, ...result } };
+        this.tenants = this.tenants.map(row => row['tenantId'] === id
+          ? { ...row, status: result['status'] } : row);
+      }
+      this.selectedLicenceAction = '';
       await this.loadTenantAfterMutation();
     } catch (e) {
       this.fail(e);
     } finally {
+      this.licenceOperation = null;
       this.busy = false;
       this.cd.markForCheck();
     }
   }
   async runSubscriptionAction() {
-    await this.subscriptionAction('renew');
+    const action = this.currentLicenceAction;
+    if (!action || this.busy || !this.actionReason.trim() || (action.needsEnd && !this.actionEndsAt)) return;
+    await this.subscriptionAction(action.id);
   }
   async savePlan() {
     this.busy = true;
@@ -427,7 +581,11 @@ export class SetupPage implements OnInit {
     try {
       const isEdit = !!this.planForm['version'];
       const code = this.planForm['planCode'];
-      const payload = { ...this.planForm };
+      const coreModules = this.modules.filter(module => module['isCore']).map(module => module['moduleCode']);
+      const payload = {
+        ...this.planForm,
+        includedModules: [...new Set([...coreModules, ...this.planForm['includedModules']])],
+      };
       await firstValueFrom(
         isEdit
           ? this.api.put('platform/plans/' + code, payload)
@@ -449,12 +607,6 @@ export class SetupPage implements OnInit {
       includedModules: plan['includedModules'] ?? [],
     });
   }
-  togglePlanModule(moduleCode: string, checked: boolean) {
-    const included = new Set<string>(this.planForm['includedModules'] ?? []);
-    if (checked) included.add(moduleCode);
-    else included.delete(moduleCode);
-    this.planForm['includedModules'] = [...included];
-  }
   resetPlanForm() {
     this.planForm = {
       planCode: '',
@@ -474,11 +626,67 @@ export class SetupPage implements OnInit {
     };
   }
   private async loadTenantAfterMutation() {
-    if (!this.selectedTenant) return;
-    const selected = this.selectedTenant;
-    await this.load();
-    await this.openTenant(selected);
+    const id = this.selectedTenant?.['tenantId'];
+    if (!id) return;
+    this.cd.markForCheck();
+    try {
+      await this.readTenantDetails(id);
+      this.licenceNeedsRefresh = false;
+    } catch {
+      this.licenceNeedsRefresh = true;
+      this.error = 'The change was saved, but the licence could not refresh. Reload the licence to continue.';
+    }
   }
+
+  async refreshLicence(): Promise<void> {
+    const id = this.selectedTenant?.['tenantId'];
+    if (!id || this.busy) return;
+    this.busy = true;
+    this.error = '';
+    try {
+      await this.readTenantDetails(id);
+      this.licenceNeedsRefresh = false;
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.busy = false;
+      this.cd.markForCheck();
+    }
+  }
+
+  private async readTenantDetails(id: string): Promise<void> {
+    const path = 'platform/tenants/' + id;
+    const [detail, audit, invitation] = await Promise.all([
+      firstValueFrom(this.api.get<Row>(path)),
+      this.readSupplement<Row[]>(path + '/audit'),
+      this.readSupplement<Row>(path + '/first-invitation'),
+    ]);
+    this.tenantDetail = detail;
+    this.tenantAudit = audit;
+    this.firstInvitation = invitation;
+    this.tenants = this.tenants.map(row => row['tenantId'] === id ? { ...row, ...detail } : row);
+    const subscription = detail['subscription'];
+    const addons = (detail['entitlements'] ?? [])
+      .filter((entitlement: Row) => entitlement['source'] === 'AddOn' && entitlement['isEnabled'])
+      .map((entitlement: Row) => entitlement['moduleCode']);
+    this.assignment = {
+      planCode: subscription?.planCode ?? '',
+      addOnModules: addons,
+      startsAt: this.toLocalInput(subscription?.startsAt ?? new Date()),
+      endsAt: subscription?.endsAt ? this.toLocalInput(subscription.endsAt) : '',
+      status: subscription?.status === 'Trial' ? 'Trial' : 'Active',
+      version: subscription?.version ?? 0,
+      reason: '',
+    };
+    this.savedAssignment = { ...this.assignment, addOnModules: [...addons] };
+    this.actionEndsAt = this.assignment['endsAt'];
+  }
+
+  private readSupplement<T>(path: string): Promise<T | null> {
+    const context = new HttpContext().set(HANDLE_READ_ERROR_LOCALLY, true);
+    return firstValueFrom(this.api.get<T>(path, context)).catch(() => null);
+  }
+
   private toLocalInput(value: string | Date): string {
     const date = value instanceof Date ? value : new Date(value);
     const pad = (part: number) => String(part).padStart(2, '0');

@@ -4,14 +4,14 @@
 
 - Apply the existing M01–M05 and SaaS foundation database packages first.
 - Confirm the current EF migration history; do not run this package against a development or production database from the application.
-- This package is authored for PostgreSQL. The corresponding EF Core migration and model snapshot are pending generation/review.
+- The checked-in EF migration `20261126104710_P1M06M17OperationalFoundation` contains the M06 schema together with M17 changes. Check the installed migration history before choosing a deployment path. The standalone schema scripts predate this shared migration and must not be used to stamp it.
 - No database connection, SQL execution, or `dotnet ef database update` was performed by the implementation agent.
 
 ## Manual execution order
 
 1. `01-schema.sql`
 2. `02-alter-existing.sql` (no earlier-module columns are changed; M04's order reference already exists)
-3. `03-indexes-constraints.sql` (constraints/indexes and EF migration history)
+3. `03-indexes-constraints.sql` (constraints and indexes for the standalone M06 package)
 4. `04-seed.sql` (M06 optional module catalog and permission catalog; no plans or tenant entitlements are changed)
 5. `05-verification.sql`
 
@@ -30,4 +30,4 @@ This replaces the tenant's effective module entitlements according to the plan p
 
 ## Rollback
 
-`99-rollback.sql` refuses to proceed if orders, tenant entitlement history, or role assignments exist. A refusal is intentional and requires a separately reviewed retirement plan. Never manually cascade-delete posted business records.
+`99-rollback.sql` is for the standalone M06 package. It refuses removal when orders or M06 entitlement records exist. It does not roll back the shared M06/M17 EF migration. A refusal requires a separately reviewed retirement plan.

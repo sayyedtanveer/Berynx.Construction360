@@ -1,0 +1,80 @@
+{
+  "fixtureApi": true,
+  "browser": "Chrome/158.0.8127.108",
+  "bundle": "main-OZJXNJZJ.js",
+  "observations": [
+    {
+      "width": 1440,
+      "height": 900,
+      "sourceLinks": [
+        "/m07/procurement/goods-receipts/76000000-0000-0000-0000-000000000004",
+        "/m12/accounting/vouchers/76000000-0000-0000-0000-000000000002",
+        "/m19/quality/disputes/76000000-0000-0000-0000-000000000006"
+      ],
+      "checks": [
+        {
+          "kind": "Goods receipts",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Accounting vouchers",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Disputes",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true,
+          "staleDisputeErrorAfterRetry": false
+        }
+      ],
+      "linkedReversalAndOriginal": true,
+      "disputeExactRetry": true,
+      "receiptStatusAndSupplierReference": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "sourceLinks": [
+        "/m07/procurement/goods-receipts/76000000-0000-0000-0000-000000000004",
+        "/m12/accounting/vouchers/76000000-0000-0000-0000-000000000002",
+        "/m19/quality/disputes/76000000-0000-0000-0000-000000000006"
+      ],
+      "checks": [
+        {
+          "kind": "Goods receipts",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Accounting vouchers",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true
+        },
+        {
+          "kind": "Disputes",
+          "exactRecordRequests": 1,
+          "distinctNetworkRequests": 1,
+          "outOfScopeUnavailable": true,
+          "deniedWithoutRecordRead": true,
+          "staleDisputeErrorAfterRetry": false
+        }
+      ],
+      "linkedReversalAndOriginal": true,
+      "disputeExactRetry": true,
+      "receiptStatusAndSupplierReference": true
+    }
+  ],
+  "issues": []
+}

@@ -130,7 +130,7 @@ public sealed class M02ApprovalEngine(
                     request.PlantId, request.OwnerUserId, cancellationToken))
                 recipients.Add(recipient);
         if (recipients.Count == 0)
-            throw new InvalidOperationException("No active approver has inbox permission for the request data scope.");
+            throw new M02NoEligibleApproverException();
         foreach (var recipient in recipients)
             db.Add(new M02Notification
             {

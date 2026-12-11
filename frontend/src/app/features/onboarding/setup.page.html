@@ -1,24 +1,33 @@
-<main>
-  <nav aria-label="Workspace">
+<div class="setup-workspace" [class.provision-workspace]="page === 'create'">
+  <nav class="workspace-tabs crystal-tabs" aria-label="Administration">
     @if (session['platform']) {
-      <a routerLink="/setup/platform">Platform tenants</a>
-      <a routerLink="/setup/plans">Plans and modules</a>
+      <a routerLink="/setup/platform" [attr.aria-current]="page === 'platform' ? 'page' : null">Platform tenants</a>
+      <a routerLink="/setup/plans" [attr.aria-current]="page === 'plans' ? 'page' : null">Plans and modules</a>
     }
     @if (session['admin']) {
-      <a routerLink="/setup/wizard">Onboarding</a><a routerLink="/setup/usage">Plan and usage</a>
+      <a routerLink="/setup/wizard" [attr.aria-current]="page === 'wizard' ? 'page' : null">Onboarding</a>
+      <a routerLink="/setup/company" [attr.aria-current]="page === 'company' ? 'page' : null">Company setup</a>
+      <a routerLink="/setup/locations" [attr.aria-current]="page === 'locations' ? 'page' : null">Branches and plants</a>
+      <a routerLink="/setup/usage" [attr.aria-current]="page === 'usage' ? 'page' : null">Plan and usage</a>
     } @else if (session['accounts']) {
-      <a routerLink="/setup/openings">Opening balances</a>
+      <a routerLink="/setup/openings" [attr.aria-current]="page === 'openings' ? 'page' : null">Opening balances</a>
     }
   </nav>
-  <h1>{{ titles[page] || 'Construction workspace' }}</h1>
-  @if (error) {
+  <header class="setup-heading">
+    <div>
+      <h1>{{ titles[page] || 'Construction workspace' }}</h1>
+      @if (page === 'create') { <p class="provision-subtitle">Configure a company workspace, its licence and its first administrator.</p> }
+    </div>
+    @if (page === 'platform') { <a class="crystal-button" routerLink="/setup/create">Create tenant</a> }
+  </header>
+  @if (error && !tenantDetail) {
     <p role="alert" class="error">{{ error }}</p>
     <button (click)="load()">Reload</button>
   }
   @if (loading) {
     <p role="status">Loading workspace…</p>
   } @else if (session['authenticated']) {
-    @if (notice) {
+    @if (notice && !tenantDetail) {
       <p role="status">{{ notice }}</p>
     }
     @if (locked) {
@@ -32,94 +41,136 @@
       </p>
     }
     @if (page === 'platform') {
-      <a routerLink="/setup/create">Create tenant</a>
-      @for (t of tenants; track t['tenantId']) {
-        <section>
-          <h2>{{ t['name'] }}</h2>
-          <p>{{ t['plan'] }} · {{ t['status'] }}</p>
-          @if (t['exportUntil']) {
-            <p>
-              Export available until {{ t['exportUntil'] | date: 'medium' : '+0530' }} IST. Data is
-              retained for disposition review.
-            </p>
-          }
-          <button type="button" (click)="openTenant(t)">View licence, usage and audit</button>
-        </section>
-      } @empty {
-        <p>No tenants yet. Create a plan, then create the first tenant.</p>
+      @if (tenants.length) {
+        <div class="crystal-table-region tenant-register" tabindex="0" role="region" aria-label="Tenants">
+          <table>
+            <thead><tr><th scope="col">Company</th><th scope="col" class="tenant-plan-column">Plan</th><th scope="col" class="tenant-plan-column">Licence status</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              @for (t of tenants; track t['tenantId']) {
+                <tr [class.licence-selected]="selectedTenant?.['tenantId'] === t['tenantId']">
+                  <th scope="row">{{ t['name'] }}
+                    <div class="tenant-mobile-meta"><span>{{ planDisplayName(t['plan']) }}</span><span class="status-chip">{{ t['status'] }}</span></div>
+                    @if (t['exportUntil']) { <small>Export until {{ t['exportUntil'] | date:'medium':'+0530' }} IST</small> }
+                  </th>
+                  <td class="tenant-plan-column">{{ planDisplayName(t['plan']) }}</td><td class="tenant-plan-column"><span class="status-chip">{{ t['status'] }}</span></td>
+                  <td><button type="button" class="crystal-secondary" [id]="'tenant-trigger-' + t['tenantId']"
+                    [disabled]="busy" [attr.aria-label]="'View licence for ' + t['name']"
+                    [attr.aria-expanded]="!!tenantDetail && selectedTenant?.['tenantId'] === t['tenantId']"
+                    (click)="openTenant(t)">View licence</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <section class="crystal-surface"><h2>No tenants</h2><p>Create a plan, then create the first tenant.</p><a routerLink="/setup/plans">Manage plans</a></section>
       }
-      <button [disabled]="pageNumber === 1" (click)="pageNumber = pageNumber - 1; load()">
-        Previous
-      </button>
-      <button [disabled]="tenants.length < 50" (click)="pageNumber = pageNumber + 1; load()">
-        Next
-      </button>
-      @if (tenantDetail) {
-        <section aria-labelledby="tenant-detail-heading">
-          <h2 id="tenant-detail-heading">{{ tenantDetail['name'] }} licence</h2>
-          <p>{{ tenantDetail['plan'] }} · {{ tenantDetail['status'] }}</p>
-          <h3>Usage and quotas</h3>
-          <dl>
-            @for (metric of usageRows(); track metric.label) {
-              <div><dt>{{ metric.label }}</dt><dd>{{ metric.used }} / {{ metric.limit }}</dd></div>
+      <div class="actions pagination">
+        <button type="button" class="crystal-secondary" [disabled]="busy || pageNumber === 1" (click)="pageNumber = pageNumber - 1; load()">Previous</button>
+        <span aria-live="polite">Page {{ pageNumber }}</span>
+        <button type="button" class="crystal-secondary" [disabled]="busy || tenants.length < 50" (click)="pageNumber = pageNumber + 1; load()">Next</button>
+      </div>
+      @if (busy && !tenantDetail) { <p role="status">Loading licence details…</p> }
+      @if (tenantDetail; as detail) {
+        <ng-template #licenceResult>
+          <div class="licence-result" aria-live="polite" aria-atomic="true">
+            @if (notice) { <p><app-icon name="check" />{{ notice }}</p> }
+            @if (error) { <p class="error" role="alert"><app-icon name="alert" />{{ error }}</p> }
+            @if (licenceNeedsRefresh) {
+              <button class="crystal-secondary" type="button" [disabled]="busy" (click)="refreshLicence()">Reload licence</button>
             }
-          </dl>
-          <h3>Current module entitlements</h3>
-          <ul>
-            @for (entitlement of tenantDetail['entitlements']; track entitlement['moduleCode']) {
-              <li>{{ entitlement['moduleCode'] }} · {{ entitlement['source'] }} · {{ entitlement['isEnabled'] ? 'Enabled' : 'Disabled' }}</li>
-            }
-          </ul>
-          <form (ngSubmit)="assignSubscription()">
-            <fieldset [disabled]="busy">
-              <legend>Assign or change base plan and add-ons</legend>
-              <label>Base plan
-                <select name="planCode" required [(ngModel)]="assignment['planCode']">
-                  <option value="">Select a plan…</option>
-                  @for (plan of plans; track plan['planCode']) {
-                    <option [value]="plan['planCode']">{{ plan['name'] }}</option>
+          </div>
+        </ng-template>
+        <app-tenant-licence-panel [detail]="detail" [planName]="planDisplayName(detail['plan'])"
+          [catalogue]="licenceCatalogue" [tenantAudit]="tenantAudit" [firstInvitation]="firstInvitation"
+          [busy]="busy" [activationLink]="activationLink"
+          [notice]="licenceView === 'plan' || licenceView === 'lifecycle' ? '' : notice"
+          [error]="licenceView === 'plan' || licenceView === 'lifecycle' ? '' : error"
+          [(viewMode)]="licenceView" (close)="closeTenant()" (reload)="refreshLicence()" (invitationAction)="invitationAction($event)">
+          <ng-template #planContent>
+              <form class="licence-form" #planUpdate="ngForm" (ngSubmit)="assignSubscription()">
+                <h3>Change plan and add-ons</h3>
+                @if (planEditRestriction) {
+                  <p class="notice">{{ planEditRestriction }}</p>
+                  @if (detail['status'] === 'Suspended') {
+                    <button type="button" class="crystal-secondary" [disabled]="busy" (click)="openLicenceLifecycle()">Open Lifecycle</button>
                   }
-                </select>
-              </label>
-              <label>Optional add-ons
-                <select name="addOnModules" multiple [(ngModel)]="assignment['addOnModules']">
-                  @for (module of addonModules; track module['moduleCode']) {
-                    <option [value]="module['moduleCode']">{{ module['name'] }}</option>
+                }
+                <fieldset [disabled]="busy || licenceNeedsRefresh || !!planEditRestriction" aria-label="Plan and term">
+                  <label>Base plan
+                    <select name="planCode" required [ngModel]="assignment['planCode']" (ngModelChange)="changeBasePlan(assignment, 'planCode', $event)">
+                      <option value="">Select a plan…</option>
+                      @for (plan of plans; track plan['planCode']) {
+                        <option [value]="plan['planCode']">{{ plan['name'] }}</option>
+                      }
+                    </select>
+                  </label>
+                  @if (detail['subscription']) {
+                    <div class="licence-status-field">
+                      <span>Current status</span>
+                      <strong>{{ detail['status'] }}</strong>
+                      <button type="button" class="crystal-secondary" (click)="openLicenceLifecycle()">
+                        {{ detail['status'] === 'Trial' ? 'Activate in Lifecycle' : 'Manage status in Lifecycle' }}
+                      </button>
+                    </div>
+                  } @else {
+                    <label>Initial status<select name="subscriptionStatus" [(ngModel)]="assignment['status']">
+                      <option>Trial</option><option>Active</option>
+                    </select></label>
                   }
-                </select>
-              </label>
-              <label>Effective from<input type="datetime-local" name="startsAt" required [(ngModel)]="assignment['startsAt']" /></label>
-              <label>Term ends<input type="datetime-local" name="endsAt" required [(ngModel)]="assignment['endsAt']" /></label>
-              <label>Status
-                <select name="subscriptionStatus" [(ngModel)]="assignment['status']">
-                  <option>Trial</option><option>Active</option>
-                </select>
-              </label>
-              <label>Reason<input name="assignmentReason" required [(ngModel)]="assignment['reason']" /></label>
-            </fieldset>
-            <button [disabled]="busy || !assignment['reason']?.trim() || !assignment['planCode']">Save plan and entitlements</button>
-          </form>
-          <form (ngSubmit)="runSubscriptionAction()">
-            <fieldset [disabled]="busy">
-              <legend>Manual activation, renewal and lifecycle</legend>
-              <label>New term end<input type="datetime-local" name="actionEnd" [(ngModel)]="actionEndsAt" /></label>
-              <label>Reason<input name="actionReason" required [(ngModel)]="actionReason" /></label>
-            </fieldset>
-            <div class="actions">
-              <button type="button" [disabled]="busy || !actionReason.trim()" (click)="subscriptionAction('activate')">Activate</button>
-              <button type="button" [disabled]="busy || !actionReason.trim() || !actionEndsAt" (click)="subscriptionAction('renew')">Renew</button>
-              <button type="button" [disabled]="busy || !actionReason.trim()" (click)="subscriptionAction('suspend')">Suspend</button>
-              <button type="button" [disabled]="busy || !actionReason.trim() || !actionEndsAt" (click)="subscriptionAction('reactivate')">Reactivate</button>
-              <button type="button" [disabled]="busy || !actionReason.trim()" (click)="subscriptionAction('cancel')">Cancel</button>
-            </div>
-          </form>
-          <h3>Licence change history</h3>
-          <ol>
-            @for (event of tenantAudit; track event['eventId']) {
-              <li>{{ event['at'] | date:'medium' : '+0530' }} · {{ event['action'] }} · {{ event['actorEmail'] }} · {{ event['reason'] }}</li>
-            }
-          </ol>
-        </section>
+                  <label>Effective from<input type="datetime-local" name="startsAt" required [(ngModel)]="assignment['startsAt']" /></label>
+                  <label>Term ends<input type="datetime-local" name="endsAt" required [(ngModel)]="assignment['endsAt']" /></label>
+                  @if (assignment['planCode']) {
+                    <div class="licence-full-field">
+                      <app-module-access [modules]="licenceCatalogue" [included]="includedModules(assignment['planCode'])"
+                        [(selected)]="assignment['addOnModules']" />
+                    </div>
+                  }
+                  <label class="licence-full-field">Reason for this change<textarea rows="2" name="assignmentReason"
+                    required [(ngModel)]="assignment['reason']"></textarea></label>
+                </fieldset>
+                <div class="licence-actions">
+                  <button class="crystal-button" type="submit"
+                    [disabled]="busy || licenceNeedsRefresh || !!planEditRestriction || !planChanged || planUpdate.invalid || !assignment['reason']?.trim()">
+                    {{ licenceOperation === 'plan' ? 'Saving plan…' : 'Save plan and entitlements' }}
+                  </button>
+                  @if (!planChanged && detail['subscription'] && !notice) { <small>No plan changes to save.</small> }
+                </div>
+                <ng-container [ngTemplateOutlet]="licenceResult" />
+              </form>
+          </ng-template>
+          <ng-template #lifecycleContent>
+              <form class="licence-form" #lifecycleUpdate="ngForm" (ngSubmit)="runSubscriptionAction()">
+                <h3>Manage subscription lifecycle</h3>
+                @if (detail['status'] === 'Cancelled') {
+                  <p>This subscription has been cancelled.</p>
+                } @else if (detail['subscription']) {
+                  <fieldset [disabled]="busy || licenceNeedsRefresh" aria-label="Subscription action">
+                    <label>Action
+                      <select id="licence-action" name="licenceAction" required [(ngModel)]="selectedLicenceAction">
+                        <option value="">Select an action…</option>
+                        @for (action of availableLicenceActions; track action.id) { <option [value]="action.id">{{ action.label }}</option> }
+                      </select>
+                    </label>
+                    @if (currentLicenceAction?.needsEnd) {
+                      <label>New term end<input type="datetime-local" name="actionEnd" required [(ngModel)]="actionEndsAt" /></label>
+                    }
+                    <label class="licence-full-field">Reason for this change<textarea rows="2" name="actionReason"
+                      required [(ngModel)]="actionReason"></textarea></label>
+                  </fieldset>
+                  @if (currentLicenceAction; as action) {
+                    <div class="licence-actions">
+                      <button type="submit" [class.crystal-button]="action.id !== 'cancel'" [class.licence-danger]="action.id === 'cancel'"
+                        [disabled]="busy || licenceNeedsRefresh || lifecycleUpdate.invalid || !actionReason.trim()">
+                        {{ licenceOperation === 'lifecycle' ? 'Applying change…' : action.label }}
+                      </button>
+                    </div>
+                  }
+                } @else { <p>Assign a plan before changing the subscription status.</p> }
+                <ng-container [ngTemplateOutlet]="licenceResult" />
+              </form>
+          </ng-template>
+        </app-tenant-licence-panel>
       }
     }
     @if (page === 'plans') {
@@ -140,17 +191,10 @@
             <label>Optional INR price<input name="price" type="number" min="0" step="0.01" [(ngModel)]="planForm['priceAmount']" /></label>
           </fieldset>
           <fieldset [disabled]="busy">
-            <legend>Included modules (core modules are required)</legend>
-            @for (module of modules; track module['moduleCode']) {
-              <label class="check-row">
-                <input type="checkbox" [checked]="planForm['includedModules'].includes(module['moduleCode'])"
-                  [disabled]="module['isCore']"
-                  (change)="togglePlanModule(module['moduleCode'], $any($event.target).checked)" />
-                {{ module['name'] }}{{ module['isCore'] ? ' · Required' : '' }}
-              </label>
-            }
+            <legend>Included modules</legend>
+            <app-module-access [modules]="licenceCatalogue" [forPlan]="true" [(selected)]="planForm['includedModules']" />
           </fieldset>
-          <button [disabled]="busy">Save plan</button>
+          <button type="submit" [disabled]="busy">Save plan</button>
           <button type="button" [disabled]="busy" (click)="resetPlanForm()">Clear</button>
         </form>
       </section>
@@ -158,16 +202,17 @@
         <section>
           <h2>{{ plan['name'] }} <small>({{ plan['planCode'] }})</small></h2>
           <p>{{ plan['maxUsers'] }} users · {{ plan['maxDocumentsPerMonth'] }} documents/month · {{ plan['maxMessagesPerMonth'] }} messages/month · {{ plan['maxApiRequestsPerMonth'] }} API requests/month · {{ plan['trialDays'] }} trial days · {{ plan['gracePeriodDays'] }} grace days</p>
-          <p>Modules: {{ plan['includedModules'].join(', ') }}</p>
+          <p>Modules: {{ planModuleNames(plan['includedModules']) }}</p>
           <button type="button" (click)="editPlan(plan)">Edit plan</button>
         </section>
       } @empty {
         <p>No plans are configured. Create a plan before provisioning a tenant.</p>
       }
       <h2>Module catalogue</h2>
-      <ul>
+      <ul class="catalogue-overview">
         @for (module of modules; track module['moduleCode']) {
-          <li>{{ module['moduleCode'] }} · {{ module['name'] }}{{ module['isCore'] ? ' · Core' : ' · Add-on' }}</li>
+          <li><strong>{{ module['name'] }}</strong> · {{ module['isCore'] ? 'Core' : 'Add-on' }}
+            @if (module['description']) { <small>{{ module['description'] }}</small> }</li>
         }
       </ul>
     }
@@ -184,6 +229,14 @@
           </li>
         }
       </ol>
+      @if (canImportMasters) {
+        <section class="crystal-surface">
+          <h2>Set up master data</h2>
+          <p>Use the initial setup workbook or add records manually. Set up units before conversions and products, and customers before their sites.</p>
+          <a routerLink="/m03/units">Open Units and download the setup workbook</a>
+          <p><a routerLink="/setup/openings">Enter opening balances</a> when you are ready to reconcile existing balances.</p>
+        </section>
+      }
     }
     @if (page === 'usage') {
       @for (m of state['metrics']; track m.name) {
@@ -235,7 +288,85 @@
         }
       </section>
     }
-    @if (groups.length && model[groups[0].key]) {
+    @if (page === 'create' && model['tenant']?.[0]; as tenant) {
+      <ol class="provision-steps" aria-label="Tenant provisioning steps">
+        @for (step of ['Company details', 'Module access', 'Review and create']; track step; let i = $index) {
+          <li [attr.aria-current]="provisionStep === i + 1 ? 'step' : null" [class.completed]="provisionStep > i + 1">
+            <span class="step-number" aria-hidden="true">@if (provisionStep > i + 1) { <app-icon name="check" /> } @else { {{ i + 1 }} }</span>
+            <span>{{ step }}</span>
+            @if (provisionStep > i + 1) { <span class="sr-only">Completed</span> }
+          </li>
+        }
+      </ol>
+      @switch (provisionStep) {
+        @case (1) {
+          <form class="provision-company" #company="ngForm" (ngSubmit)="setProvisionStep(2)">
+            <fieldset>
+              <legend><span id="provision-stage" tabindex="-1">Company details</span></legend>
+              <label>Tenant name<input name="tenantName" required maxlength="150" [(ngModel)]="tenant['name']" /></label>
+              <label>First administrator email<input name="adminEmail" type="email" email required maxlength="254" [(ngModel)]="tenant['adminEmail']" /></label>
+            </fieldset>
+            <small>The first administrator can activate their account once the workspace is created.</small>
+            <div class="actions provision-actions">
+              <a routerLink="/setup/platform">Cancel</a>
+              <button type="submit" [disabled]="company.invalid || !tenant['name']?.trim()" [attr.aria-describedby]="company.invalid ? 'company-prerequisites' : null">Continue to module access</button>
+            </div>
+            @if (company.invalid) { <small id="company-prerequisites">Enter a company name and a valid administrator email to continue.</small> }
+          </form>
+        }
+        @case (2) {
+          <section aria-labelledby="provision-access">
+            <h2 id="provision-access"><span id="provision-stage" tabindex="-1">Module access</span></h2>
+            <label>Base plan
+              <select [ngModel]="tenant['plan']" (ngModelChange)="changeBasePlan(tenant, 'plan', $event)">
+                <option value="">Select an active plan</option>
+                @for (plan of plans; track plan['planCode']) {
+                  @if (plan['isActive']) { <option [value]="plan['planCode']">{{ plan['name'] }}</option> }
+                }
+              </select>
+            </label>
+            @if (tenant['plan']) {
+              <app-module-access [modules]="licenceCatalogue" [included]="includedModules(tenant['plan'])"
+                [(selected)]="tenant['addOnModules']" />
+            } @else {
+              <p>Choose a base plan to see included modules and available add-ons.</p>
+              <a routerLink="/setup/plans">Manage plans</a>
+            }
+          </section>
+          <div class="actions provision-actions">
+            <a routerLink="/setup/platform">Cancel</a>
+            <button type="button" class="crystal-secondary" (click)="setProvisionStep(1)">Back</button>
+            <button type="button" class="crystal-button" [disabled]="!tenant['plan']" (click)="setProvisionStep(3)">Review workspace</button>
+          </div>
+        }
+        @case (3) {
+          <section>
+            <h2 id="provision-stage" tabindex="-1">Review workspace</h2>
+            <dl class="provision-review">
+              <div><dt>Company</dt><dd>{{ tenant['name'] }}</dd></div>
+              <div><dt>First administrator</dt><dd>{{ tenant['adminEmail'] }}</dd></div>
+              @for (plan of plans; track plan['planCode']) {
+                @if (plan['planCode'] === tenant['plan']) {
+                  <div><dt>Base plan</dt><dd>{{ plan['name'] }} · {{ plan['trialDays'] }} trial days · {{ plan['maxUsers'] }} users</dd></div>
+                }
+              }
+              <div><dt>Effective modules</dt><dd>
+                @for (code of effectiveModules(tenant); track code; let last = $last) {
+                  {{ moduleName(code) }}{{ last ? '' : ', ' }}
+                }
+              </dd></div>
+            </dl>
+            <p>Creating the workspace provisions the licence and queues the first administrator invitation.</p>
+          </section>
+          <div class="actions provision-actions">
+            <a routerLink="/setup/platform">Cancel</a>
+            <button type="button" class="crystal-secondary" [disabled]="busy" (click)="setProvisionStep(2)">Back</button>
+            <button type="button" class="crystal-button" [disabled]="busy" (click)="save()">{{ busy ? 'Creating workspace…' : 'Create tenant' }}</button>
+          </div>
+        }
+      }
+    }
+    @if (page !== 'create' && groups.length && model[groups[0].key]) {
       <form #form="ngForm" (ngSubmit)="save()">
         @if (page === 'openings') {
           <label
@@ -259,7 +390,6 @@
                       <select
                         [name]="g.key + i + f.key"
                         [(ngModel)]="row[f.key]"
-                        [multiple]="f.type === 'multi-select'"
                         (ngModelChange)="changed()"
                         [required]="!!f.required"
                       >
@@ -338,4 +468,4 @@
       </form>
     }
   }
-</main>
+</div>

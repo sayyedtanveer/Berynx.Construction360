@@ -1,0 +1,20 @@
+.sourcing { margin-block: var(--space-3); padding: var(--space-4); }
+.fields, .offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-3); margin-block: var(--space-3); }
+.fields label { display: grid; gap: var(--space-1); }
+.offers article { padding: var(--space-3); }
+.offers { display: none; }
+.comparison-table { margin-block-start: var(--space-4); overflow-x: auto; }
+table { border-collapse: collapse; inline-size: 100%; }
+caption { color: var(--muted); padding-block-end: var(--space-2); text-align: start; }
+th, td { border-block-end: 1px solid var(--border); padding: var(--space-2); text-align: start; vertical-align: top; }
+th small, td small { display: block; }
+.money { font-variant-numeric: tabular-nums; text-align: end; }
+.charges { display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-2); }
+.charges dd { margin: 0; text-align: end; }
+.offer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.workbook { margin-block: var(--space-3); }
+.workbook label { display: grid; gap: var(--space-1); margin-block: var(--space-3); }
+@media (max-width: 58rem) {
+  .offers { display: grid; }
+  .comparison-table { display: none; }
+}

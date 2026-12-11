@@ -90,11 +90,16 @@ public sealed class Setup
     public decimal M06SteelOverdeliveryTolerancePercent { get; set; } = 1m;
     public decimal M07SteelOverReceiptTolerancePercent { get; set; } = 1m;
     public decimal M07CementOverReceiptTolerancePercent { get; set; } = 2m;
+    public List<Berynx.Domain.Procurement.SupplierWithholdingRule> M07SupplierWithholdingRules { get; set; } = [];
     public decimal M08MinimumPartLoadQuantity { get; set; } = 4m;
     public int M08FreeWaitingMinutes { get; set; } = 30;
     public int M08PourCancellationNoticeHours { get; set; } = 4;
     public int M08ReceiverOtpExpiryHours { get; set; } = 24;
     public int M08ReceiverOtpMaxResends { get; set; } = 3;
+    public bool M10TcsEnabled { get; set; }
+    public decimal M10TcsAnnualThreshold { get; set; }
+    public decimal M10TcsRatePercent { get; set; }
+    public int M10EInvoiceCancellationWindowHours { get; set; } = 24;
     public Dictionary<string, string[]> Roles { get; set; } = new()
     {
         ["TenantAdmin"] = ["onboarding.manage", "opening.manage", "usage.view"],
@@ -119,7 +124,7 @@ public sealed class Setup
 
 public static class SetupRules
 {
-    public static readonly string[] Documents = ["Quotation", "SalesOrder", "PurchaseOrder", "GoodsReceipt", "Challan", "Invoice", "Receipt"];
+    public static readonly string[] Documents = ["Quotation", "SalesOrder", "PurchaseOrder", "GoodsReceipt", "Challan", "Invoice", "Receipt", "CreditNote", "DebitNote"];
     public static string Gstin(string? input)
     {
         var value = input?.Trim().ToUpperInvariant() ?? "";

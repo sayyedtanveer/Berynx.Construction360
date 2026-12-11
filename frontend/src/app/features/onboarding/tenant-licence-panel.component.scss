@@ -1,0 +1,67 @@
+@use '../../../styles/breakpoints' as bp;
+:host { display: block; }
+.licence-panel { padding: 0; background: var(--surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.licence-heading, .licence-term, .licence-tabs, .licence-overview, .licence-pane, .licence-message {
+  margin: var(--space-4) clamp(.75rem, 3vw, 1.5rem);
+}
+.licence-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3); }
+.licence-heading h2 { margin: 0; overflow-wrap: anywhere; scroll-margin-block-start: calc(var(--height-header) + var(--space-4)); }
+.licence-heading p { margin: var(--space-1) 0 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.licence-icon {
+  display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem;
+  background: var(--surface-accent); border: 1px solid var(--border-default); border-radius: var(--radius-lg); color: var(--brand);
+}
+.licence-status:is([data-status='Active'], [data-status='Enabled']) { background: var(--success-light); color: var(--success); }
+.licence-status:is([data-status='Trial'], [data-status='Grace']) { background: var(--info-light); color: var(--info); }
+.licence-status:is([data-status='Suspended'], [data-status='Cancelled'], [data-status='Expired']) {
+  background: var(--danger-light); color: var(--danger);
+}
+.licence-term {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3);
+  padding: var(--space-3); background: var(--surface-hover); border: 1px solid var(--border-default); border-radius: var(--radius-md);
+}
+.licence-term dt, .licence-quota dt { color: var(--text-secondary); font-size: var(--font-size-sm); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.licence-term dd { font-weight: var(--font-weight-semibold); }
+.licence-message { padding: var(--space-3); background: var(--surface-hover); border-radius: var(--radius-md); }
+.error { color: var(--danger); }
+.licence-identity { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.licence-overview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.licence-card { min-inline-size: 0; padding: var(--space-4); border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--surface-raised); }
+.licence-card h3 { margin-block: 0 var(--space-2); }
+.licence-card-title, .licence-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.licence-card-title h3 { margin: 0; }
+.licence-email { overflow-wrap: anywhere; color: var(--text-secondary); }
+.licence-actions { margin-block-start: var(--space-3); }
+.licence-access { grid-column: 1 / -1; }
+.licence-quotas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.licence-quota { min-inline-size: 0; padding: var(--space-2); border: 1px solid var(--border-light); border-radius: var(--radius-md); }
+.licence-quota strong { margin-inline-end: .35em; }
+.licence-quota span { color: var(--text-secondary); }
+.licence-quota meter { inline-size: 100%; block-size: .65rem; }
+.over-quota::-webkit-meter-optimum-value { background: var(--danger); }
+.over-quota::-moz-meter-bar { background: var(--danger); }
+.licence-identity ul { padding-inline-start: var(--space-4); }
+table { min-inline-size: 0; }
+.licence-history { list-style: none; padding: 0; margin: 0; }
+.licence-history li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-3); border-bottom: 1px solid var(--border-light);
+}
+.licence-history li:last-child { border: 0; }
+.licence-history span, .licence-history time { color: var(--text-secondary); font-size: var(--font-size-sm); }
+.licence-history span { display: block; overflow-wrap: anywhere; }
+.licence-history p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+
+@media (max-width: bp.$compact) {
+  .licence-overview, .licence-history li { grid-template-columns: 1fr; }
+  .licence-term, .licence-quotas, .licence-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .licence-tabs { display: grid; }
+  .licence-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .licence-icon { display: none; }
+  .licence-heading .licence-status { grid-column: 1; grid-row: 2; justify-self: start; }
+  .licence-heading button { grid-column: 2; grid-row: 1; }
+  .licence-card { padding: var(--space-3); }
+}
+
+

@@ -1,0 +1,16 @@
+{
+  "observations": [
+    {
+      "width": 1440,
+      "withholdingPreview": true,
+      "explicitVerification": true
+    },
+    {
+      "width": 390,
+      "withholdingPreview": true,
+      "explicitVerification": true
+    }
+  ],
+  "fixtureApi": true,
+  "issues": []
+}

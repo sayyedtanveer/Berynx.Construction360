@@ -1,0 +1,84 @@
+<section class="panel register" aria-labelledby="gst-document-register-title">
+  <header>
+    <h2 id="gst-document-register-title">E-invoice and e-way bill register</h2>
+    @if (data()?.canExport) {
+      <button class="crystal-secondary" type="button" [disabled]="loading() || exporting()" (click)="export()">
+        {{ exporting() ? 'Downloading…' : 'Download register CSV' }}
+      </button>
+    }
+  </header>
+  <p>Review recorded details for the selected invoice month. Missing details do not establish that an IRN or e-way bill was required.</p>
+  <form (ngSubmit)="applyFilters()">
+    <label>IRN status
+      <select name="irnStatus" [(ngModel)]="irnStatus" [disabled]="loading() || exporting()">
+        <option value="">All IRN statuses</option>
+        <option value="recorded">IRN recorded</option>
+        <option value="required-missing">Required IRN missing</option>
+        <option value="cancelled">IRN cancellation recorded</option>
+        <option value="not-recorded">Other IRN not recorded</option>
+      </select>
+    </label>
+    <label>E-way bill status
+      <select name="ewayStatus" [(ngModel)]="ewayStatus" [disabled]="loading() || exporting()">
+        <option value="">All e-way bill statuses</option>
+        <option value="validity-current">Recorded validity current, earliest first</option>
+        <option value="validity-ended">Recorded validity ended</option>
+        <option value="validity-not-recorded">Validity date not recorded</option>
+        <option value="not-recorded">E-way bill not recorded</option>
+      </select>
+    </label>
+    <button class="crystal-button" type="submit" [disabled]="loading() || exporting()">Apply status filters</button>
+  </form>
+  @if (loading()) { <p role="status">Loading GST documents…</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    @if (!data()) { <button class="crystal-secondary" type="button" (click)="retry()">Retry register</button> }
+  }
+  @if (data(); as register) {
+    <p>Recorded validity checked {{ register.asOf | date:'medium':'+0530' }} IST · {{ register.total }} invoices</p>
+    @if (register.rows.length) {
+      <div class="crystal-table-region" role="region" aria-label="Recorded invoice and e-way bill details" tabindex="0">
+        <table role="table">
+          <thead role="rowgroup"><tr role="row"><th scope="col">Invoice</th><th scope="col">E-invoice</th><th scope="col">E-way bill</th></tr></thead>
+          <tbody role="rowgroup">
+            @for (row of register.rows; track row.invoiceId) {
+              <tr role="row">
+                <th scope="row" role="rowheader">
+                  <a routerLink="/m10/invoices" [queryParams]="{ record: row.invoiceId }" target="_blank" rel="noopener">
+                    {{ row.number || 'Open invoice' }}<span class="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  <small>{{ row.customerName }} · {{ row.invoiceDate | date:'mediumDate' }} · {{ row.invoiceStatus }}</small>
+                </th>
+                <td role="cell">
+                  <strong>{{ irnStates[row.irnStatus] }}</strong>
+                  @if (row.irn) { <small>{{ row.irn }}</small> }
+                  @if (row.ackNumber) { <small>Acknowledgement {{ row.ackNumber }}</small> }
+                  @if (row.ackAt) { <small>{{ row.ackAt | date:'medium':'+0530' }} IST</small> }
+                  @if (row.irnCancelledAt) { <small>Cancellation {{ row.irnCancelledAt | date:'medium':'+0530' }} IST</small> }
+                  @if (row.irnStatus === 'not-recorded') { <small>Invoice state · {{ row.recordedEInvoiceStatus }}</small> }
+                </td>
+                <td role="cell">
+                  <strong>{{ ewayStates[row.ewayStatus] }}</strong>
+                  @if (row.ewayBillNumber) { <small>E-way bill {{ row.ewayBillNumber }}</small> }
+                  @if (row.ewayBillNumber && row.ewayBillValidUntil) {
+                    <small>Recorded through {{ row.ewayBillValidUntil | date:'medium':'+0530' }} IST</small>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p>No invoices match the selected GST month and statuses.</p> }
+    @if (register.total > register.pageSize) {
+      <nav aria-label="GST document register pages">
+        <button class="crystal-secondary" type="button" [disabled]="register.page <= 1 || exporting()"
+          (click)="load(register.page - 1)">Previous</button>
+        <span>Page {{ register.page }}</span>
+        <button class="crystal-secondary" type="button" [disabled]="register.page * register.pageSize >= register.total || exporting()"
+          (click)="load(register.page + 1)">Next</button>
+      </nav>
+    }
+  }
+</section>

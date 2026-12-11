@@ -1,7 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ModalDialogDirective } from '../../shared/ui/modal-dialog.directive';
+import { IconComponent } from '../../shared/ui/icon.component';
 import { ApiClient } from '../../core/api/api-client.service';
+import { finalize } from 'rxjs';
 
 type TrialBalanceRow = { ledgerCode: string; debit: number; credit: number };
 type TrialBalanceResponse = {
@@ -12,31 +16,82 @@ type TrialBalanceResponse = {
 @Component({
   selector: 'app-m12-page',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ModalDialogDirective, IconComponent, RouterLink],
   template: `
-    <main class="workspace">
-      <header class="page-head"><div><p class="eyebrow">FINANCE · M12 BOOKS</p><h1>Accounting</h1>
+    <main class="workspace workroom">
+      <header class="page-head"><div><h1>Accounting</h1>
         <p class="muted">Double-entry voucher engine, chart of accounts and trial balance.</p></div>
         <button class="primary" type="button" (click)="openJournal()">Manual journal</button></header>
-      <p class="notice">M10 invoice and M11 supported receipt postings now use the shared M12 voucher engine. Configure branch/GSTIN mappings first; procurement, tax and expense system flows remain pending.</p>
+          <p class="notice">Configure effective ledger mappings for the branch and GST registration before posting system vouchers.</p>
       <p class="error" role="alert" *ngIf="error()">{{ error() }}</p><p class="success" role="status" *ngIf="notice()">{{ notice() }}</p>
-      <nav class="tabs"><button [class.active]="tab === 'trial'" type="button" (click)="tab='trial'; loadTrialBalance()">Trial balance</button>
-        <button [class.active]="tab === 'vouchers'" type="button" (click)="tab='vouchers'; loadVouchers()">Vouchers</button>
-        <button [class.active]="tab === 'accounts'" type="button" (click)="tab='accounts'; loadAccounts()">Chart of accounts</button>
-        <button [class.active]="tab === 'mappings'" type="button" (click)="tab='mappings'; loadMappings()">Ledger mappings</button></nav>
+      <nav class="tabs crystal-tabs"><button [attr.aria-pressed]="tab === 'trial'" type="button" (click)="tab='trial'; loadTrialBalance()">Trial balance</button>
+        <button [attr.aria-pressed]="tab === 'vouchers'" type="button" (click)="tab='vouchers'; loadVouchers()">Vouchers</button>
+        <button [attr.aria-pressed]="tab === 'ledger'" type="button" (click)="tab='ledger'; loadAccounts()">General ledger</button>
+        <button [attr.aria-pressed]="tab === 'statements'" type="button" (click)="tab='statements'; loadStatements()">Statements</button>
+        <button [attr.aria-pressed]="tab === 'periods'" type="button" (click)="tab='periods'; loadPeriods()">Periods</button>
+        <button [attr.aria-pressed]="tab === 'accounts'" type="button" (click)="tab='accounts'; loadAccounts()">Chart of accounts</button>
+        <button [attr.aria-pressed]="tab === 'mappings'" type="button" (click)="tab='mappings'; loadMappings()">Ledger mappings</button></nav>
       <section class="panel" *ngIf="tab === 'trial'">
         <header><h2>Trial balance</h2><button class="secondary" type="button" (click)="loadTrialBalance()">Refresh</button></header>
         <p class="empty" *ngIf="!balances().length">No posted voucher balances exist yet.</p>
-        <table *ngIf="balances().length"><thead><tr><th>Ledger</th><th>Debit</th><th>Credit</th></tr></thead>
-          <tbody><tr *ngFor="let row of balances()"><td>{{ row.ledgerCode }}</td><td>{{ row.debit | currency:'INR':'symbol':'1.2-2' }}</td><td>{{ row.credit | currency:'INR':'symbol':'1.2-2' }}</td></tr></tbody>
-          <tfoot><tr><th>Total</th><th>{{ totalDebit() | currency:'INR':'symbol':'1.2-2' }}</th><th>{{ totalCredit() | currency:'INR':'symbol':'1.2-2' }}</th></tr></tfoot></table>
+        <table *ngIf="balances().length"><thead><tr><th scope="col">Ledger</th><th scope="col" class="numeric">Debit</th><th scope="col" class="numeric">Credit</th></tr></thead>
+          <tbody><tr *ngFor="let row of balances()"><td>{{ row.ledgerCode }}</td><td class="numeric">{{ row.debit | currency:'INR':'symbol':'1.2-2' }}</td><td class="numeric">{{ row.credit | currency:'INR':'symbol':'1.2-2' }}</td></tr></tbody>
+          <tfoot><tr><th scope="col" class="numeric">Total</th><th scope="col">{{ totalDebit() | currency:'INR':'symbol':'1.2-2' }}</th><th scope="col">{{ totalCredit() | currency:'INR':'symbol':'1.2-2' }}</th></tr></tfoot></table>
       </section>
       <section class="panel" *ngIf="tab === 'vouchers'">
         <header><h2>Posted vouchers</h2><button class="secondary" type="button" (click)="loadVouchers()">Refresh</button></header>
         <p class="empty" *ngIf="!vouchers().length">No posted vouchers.</p>
-        <table *ngIf="vouchers().length"><thead><tr><th>Number</th><th>Date</th><th>Type</th><th>Source</th><th>Debit</th><th>Credit</th></tr></thead>
+        <table *ngIf="vouchers().length"><thead><tr><th scope="col">Number</th><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Source</th><th scope="col" class="numeric">Debit</th><th scope="col" class="numeric">Credit</th><th></th></tr></thead>
           <tbody><tr *ngFor="let row of vouchers()"><td>{{ row.number }}</td><td>{{ row.voucherDate | date:'mediumDate' }}</td>
-            <td>{{ row.voucherType }}</td><td>{{ row.sourceModule }}</td><td>{{ row.totalDebit | currency:'INR':'symbol':'1.2-2' }}</td><td>{{ row.totalCredit | currency:'INR':'symbol':'1.2-2' }}</td></tr></tbody></table>
+            <td>{{ row.voucherType }}</td><td>{{ row.sourceModule }}</td><td class="numeric">{{ row.totalDebit | currency:'INR':'symbol':'1.2-2' }}</td><td class="numeric">{{ row.totalCredit | currency:'INR':'symbol':'1.2-2' }}</td>
+            <td><button class="secondary" type="button" (click)="openVoucherDetail(row.voucherId)">View</button></td></tr></tbody></table>
+      </section>
+      <section class="panel" *ngIf="tab === 'ledger'">
+        <header><h2>General ledger</h2></header>
+        <div class="mapping-form">
+          <label>Ledger<select [(ngModel)]="ledgerFilter.ledgerCode" name="glCode">
+            <option value="">All ledgers</option>
+            <option *ngFor="let a of accounts()" [value]="a.code">{{ a.code }} · {{ a.name }}</option>
+          </select></label>
+          <label>From<input type="date" [(ngModel)]="ledgerFilter.from" name="glFrom"></label>
+          <label>To<input type="date" [(ngModel)]="ledgerFilter.to" name="glTo"></label>
+          <button class="primary" type="button" (click)="loadLedgerBook()">Load ledger</button>
+        </div>
+        <div *ngIf="ledgerBook()">
+          <p class="notice">Opening balance: {{ ledgerBook().openingBalance | currency:'INR':'symbol':'1.2-2' }} · Closing balance: <strong>{{ ledgerBook().closingBalance | currency:'INR':'symbol':'1.2-2' }}</strong></p>
+          <table><thead><tr><th scope="col">Date</th><th scope="col">Voucher</th><th scope="col">Ledger</th><th scope="col">Narration</th><th scope="col" class="numeric">Debit</th><th scope="col" class="numeric">Credit</th><th scope="col" class="numeric">Balance</th></tr></thead>
+            <tbody><tr *ngFor="let e of ledgerBook().entries"><td>{{ e.voucherDate | date:'mediumDate' }}</td><td>{{ e.number }}</td><td>{{ e.ledgerCode }}</td><td>{{ e.narration }}</td>
+              <td class="numeric">{{ e.debit | currency:'INR':'symbol':'1.2-2' }}</td><td class="numeric">{{ e.credit | currency:'INR':'symbol':'1.2-2' }}</td><td class="numeric">{{ e.runningBalance | currency:'INR':'symbol':'1.2-2' }}</td></tr></tbody></table>
+        </div>
+      </section>
+      <section class="panel" *ngIf="tab === 'statements'">
+        <header><h2>Financial statements</h2><button class="secondary" type="button" (click)="loadStatements()">Refresh</button></header>
+        <div class="mapping-form">
+          <label>From<input type="date" [(ngModel)]="stmtFilter.from" name="plFrom"></label>
+          <label>To / As of<input type="date" [(ngModel)]="stmtFilter.to" name="plTo"></label>
+          <button class="primary" type="button" (click)="loadStatements()">Generate statements</button>
+          <button class="secondary" type="button" [disabled]="exportingVouchers() || !stmtFilter.from || !stmtFilter.to || stmtFilter.from > stmtFilter.to"
+            (click)="exportTallyVouchers()">{{ exportingVouchers() ? 'Downloading…' : 'Download Tally voucher XML' }}</button>
+        </div>
+        <div *ngIf="statements()" class="two">
+          <div><h3>Profit & Loss</h3>
+            <p class="notice">Income {{ statements().profitAndLoss.totalIncome | currency:'INR':'symbol':'1.2-2' }} · Expenses {{ statements().profitAndLoss.totalExpenses | currency:'INR':'symbol':'1.2-2' }} · Net profit <strong>{{ statements().profitAndLoss.netProfit | currency:'INR':'symbol':'1.2-2' }}</strong></p>
+          </div>
+          <div><h3>Balance Sheet</h3>
+            <p class="notice">Assets {{ statements().balanceSheet.totalAssets | currency:'INR':'symbol':'1.2-2' }} · Liabilities + Equity {{ statements().balanceSheet.totalLiabilitiesAndEquity | currency:'INR':'symbol':'1.2-2' }}</p>
+          </div>
+        </div>
+      </section>
+      <section class="panel" *ngIf="tab === 'periods'">
+        <header><h2>Financial period control</h2><button class="secondary" type="button" (click)="loadPeriods()">Refresh</button></header>
+        <div class="mapping-form">
+          <label>Month start (YYYY-MM-01)<input type="date" [(ngModel)]="periodForm.periodStart" name="periodStart"></label>
+          <label>Reason<input [(ngModel)]="periodForm.reason" name="periodReason"></label>
+          <button class="primary" type="button" (click)="lockPeriod()">Lock month</button>
+        </div>
+        <table *ngIf="periods().length"><thead><tr><th scope="col">Period</th><th scope="col">Status</th><th scope="col">Reason</th><th></th></tr></thead>
+          <tbody><tr *ngFor="let p of periods()"><td>{{ p.periodStart }} – {{ p.periodEnd }}</td><td>{{ p.isLocked ? 'Locked' : 'Open' }}</td><td>{{ p.lockReason || '—' }}</td>
+            <td><button *ngIf="p.isLocked" class="link" type="button" (click)="unlockPeriod(p)">Unlock</button></td></tr></tbody></table>
       </section>
       <section class="panel" *ngIf="tab === 'accounts'">
         <header><h2>Configured accounts</h2><button class="secondary" type="button" (click)="loadAccounts()">Refresh</button></header>
@@ -47,7 +102,7 @@ type TrialBalanceResponse = {
           <label>Account group<select [(ngModel)]="ledgerForm.group" name="ledgerGroup" required><option *ngFor="let group of accountGroups" [value]="group">{{ group }}</option></select></label>
           <button class="primary" type="submit" [disabled]="saving()">Add ledger account</button>
         </form>
-        <table *ngIf="accounts().length"><thead><tr><th>Code</th><th>Account</th><th>Group</th><th>Status</th><th></th></tr></thead>
+        <table *ngIf="accounts().length"><thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Group</th><th scope="col">Status</th><th></th></tr></thead>
           <tbody><tr *ngFor="let row of accounts()"><td>{{ row.code }}</td><td>{{ row.name }}</td><td>{{ row.group }}</td><td>{{ row.isActive ? 'Active' : 'Inactive' }}</td><td><button *ngIf="!row.isSystem" class="link" type="button" (click)="renameAccount(row)">Rename</button> <button *ngIf="row.isActive && !row.isSystem" class="link" type="button" (click)="deactivateAccount(row)">Deactivate</button></td></tr></tbody></table>
       </section>
       <section class="panel" *ngIf="tab === 'mappings'">
@@ -61,18 +116,20 @@ type TrialBalanceResponse = {
           <button class="primary" type="submit" [disabled]="saving()">Save mapping</button>
         </form>
         <p class="empty" *ngIf="!mappingData()?.items?.length">No tenant mappings configured. Invoice and receipt posting will reject missing mappings.</p>
-        <div class="table-wrap" *ngIf="mappingData()?.items?.length"><table><thead><tr><th>Branch / GSTIN</th><th>Role</th><th>Ledger</th><th>Effective range</th><th>Status</th><th></th></tr></thead>
+        <div class="table-wrap crystal-table-region" tabindex="0" role="region" aria-label="Results table" *ngIf="mappingData()?.items?.length"><table><thead><tr><th scope="col">Branch / GSTIN</th><th scope="col">Role</th><th scope="col">Ledger</th><th scope="col">Effective range</th><th scope="col">Status</th><th></th></tr></thead>
           <tbody><tr *ngFor="let row of mappingData()?.items"><td>{{ branchName(row.branchId) }}<small>{{ row.gstin }}</small></td><td>{{ row.mappingCode }}</td><td>{{ row.ledgerCode }}</td><td>{{ row.effectiveFrom }} – {{ row.effectiveTo || 'open' }}</td><td>{{ row.isActive ? 'Active' : 'Inactive' }}</td><td><button *ngIf="row.isActive" class="link" type="button" (click)="deactivateMapping(row)">Deactivate</button></td></tr></tbody></table></div>
       </section>
-      <div class="backdrop" *ngIf="journalOpen()" (click)="journalOpen.set(false)"></div>
-      <aside class="drawer" *ngIf="journalOpen()" aria-label="Manual voucher form">
-        <header><div><p class="eyebrow">SCR-M12-03 · MANUAL VOUCHER</p><h2>Journal / Contra</h2></div>
-          <button class="icon" type="button" (click)="journalOpen.set(false)" aria-label="Close">×</button></header>
+      <dialog appModal class="drawer form-drawer" *ngIf="journalOpen()" aria-label="Manual voucher form" (cancel)="journalOpen.set(false)" (dismiss)="journalOpen.set(false)">
+        <header><div><h2>Journal / Contra</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="journalOpen.set(false)" aria-label="Close"><app-icon name="close" /></button></header>
         <form class="form" (ngSubmit)="postJournal()">
+          <fieldset class="form-grouping adhoc-grid"><legend>Voucher details</legend>
           <label>Voucher type<select [(ngModel)]="form.voucherType" name="type"><option>Journal</option><option>Contra</option></select></label>
           <label>Branch ID<input [(ngModel)]="form.branchId" name="branch" required></label>
           <label>Date<input [(ngModel)]="form.voucherDate" name="date" type="date" required></label>
-          <label>Narration<input [(ngModel)]="form.narration" name="narration" required></label>
+          <label class="full-field">Narration<input [(ngModel)]="form.narration" name="narration" required></label>
+          </fieldset>
+          <fieldset class="form-grouping"><legend>Ledger entries</legend>
           <div class="entry" *ngFor="let line of lines; let i=index">
             <div class="entry-head"><strong>Line {{ i+1 }}</strong><button *ngIf="lines.length > 2" class="link" type="button" (click)="lines.splice(i,1)">Remove</button></div>
             <label>Ledger account<select [(ngModel)]="line.ledgerCode" [name]="'ledger-' + i" required>
@@ -85,50 +142,110 @@ type TrialBalanceResponse = {
             <label>Line narration<input [(ngModel)]="line.narration" [name]="'line-note-' + i"></label>
           </div>
           <button class="secondary" type="button" (click)="addLine()">Add line</button>
+          </fieldset>
           <p class="notice">Debit total {{ debitTotal() | currency:'INR':'symbol':'1.2-2' }} · Credit total {{ creditTotal() | currency:'INR':'symbol':'1.2-2' }}. Server enforces exact balance, ledger membership, party dimensions and period lock.</p>
           <button class="primary" type="submit" [disabled]="saving()">Post balanced voucher</button>
         </form>
-      </aside>
+      </dialog>
+      <dialog appModal class="drawer" *ngIf="voucherDetail()" aria-label="Voucher detail" (cancel)="voucherDetail.set(null)" (dismiss)="voucherDetail.set(null)">
+        <header><div><h2>{{ voucherDetail().voucher.number }}</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="voucherDetail.set(null)" aria-label="Close"><app-icon name="close" /></button></header>
+        <p class="notice">{{ voucherDetail().voucher.voucherDate | date:'mediumDate' }} · {{ voucherDetail().voucher.voucherType }} · Source: {{ voucherDetail().voucher.sourceModule }}</p>
+    @if (voucherDetail().reversedBy; as reversal) {
+      <p>Reversed by <a [routerLink]="['/m12/accounting/vouchers', reversal.voucherId]" target="_blank" rel="noopener">{{ reversal.number }}</a>
+        on {{ reversal.voucherDate | date:'mediumDate' }}.</p>
+    } @else if (voucherDetail().voucher.reversalOfVoucherId; as originalId) {
+      <p><a [routerLink]="['/m12/accounting/vouchers', originalId]" target="_blank" rel="noopener">Open original voucher</a></p>
+    }
+        <table><thead><tr><th scope="col">Ledger</th><th scope="col">Narration</th><th scope="col" class="numeric">Debit</th><th scope="col" class="numeric">Credit</th></tr></thead>
+          <tbody><tr *ngFor="let l of voucherDetail().lines"><td>{{ l.ledgerCode }}</td><td>{{ l.narration }}</td><td class="numeric">{{ l.debit | currency:'INR':'symbol':'1.2-2' }}</td><td class="numeric">{{ l.credit | currency:'INR':'symbol':'1.2-2' }}</td></tr></tbody></table>
+        <div *ngIf="voucherDetail().voucher.sourceModule === 'Manual' && !voucherDetail().voucher.reversalOfVoucherId && !voucherDetail().reversedBy" style="margin-top:16px">
+          <button class="secondary" type="button" [disabled]="saving()" (click)="reverseVoucher(voucherDetail().voucher)">Reverse manual voucher</button>
+        </div>
+      </dialog>
     </main>
   `,
   styles: [`
-    .workspace{padding:28px 32px;max-width:1450px;margin:auto;color:var(--ink,#292723)}
-    .page-head{display:flex;justify-content:space-between;align-items:flex-start}.eyebrow{font-size:11px;letter-spacing:.12em;color:var(--copper,#a65d3b);font-weight:700}
-    h1{font-size:30px;margin:4px 0}.muted,small{color:#77736c}.primary,.secondary{border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
-    .primary{background:#a65d3b;color:#fff}.secondary{background:#eee9e1;color:#39352f}.notice{background:#f0e8de;padding:12px;border-radius:6px;font-size:13px;line-height:1.5}
-    .error{color:#a3342a}.success{color:#24734f}.tabs{display:flex;gap:6px;border-bottom:1px solid #d9d3ca;margin:18px 0}
-    .tabs button{border:0;background:#eee9e1;padding:9px 12px;border-radius:6px}.tabs .active{background:#a65d3b;color:#fff}
-    .panel{background:#fff;border:1px solid #e3ded6;border-radius:8px;padding:16px}.panel header{display:flex;justify-content:space-between;align-items:center}
-    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px;border-bottom:1px solid #eee9e1;font-size:13px}
-    th{color:#77736c}.empty{padding:18px;color:#77736c}.backdrop{position:fixed;inset:0;background:#19171477;z-index:10}
-    .drawer{position:fixed;right:0;top:0;bottom:0;width:min(700px,96vw);overflow:auto;background:#f7f4ee;padding:24px;z-index:11}
-    .drawer header{display:flex;justify-content:space-between;border-bottom:1px solid #ddd6cc;padding-bottom:16px}.drawer h2{margin:4px 0}
-    .icon{border:0;background:none;font-size:24px;cursor:pointer}.form{display:grid;gap:12px;padding:18px 0}.form label,.mapping-form label{display:grid;gap:6px;font-size:13px}.mapping-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:18px 0}.mapping-form label{font-size:13px}.link{border:0;background:none;color:#9d392e;cursor:pointer}
-    input,select{font:inherit;padding:9px 11px;border:1px solid #d7d1c8;border-radius:6px}.entry{padding:12px;background:#fff;border:1px solid #e3ded6;border-radius:7px}
-    .entry-head,.two{display:flex;justify-content:space-between;gap:10px}.two>*{flex:1}.link{border:0;color:#a3342a;background:none}
-    @media(max-width:740px){.workspace{padding:18px 14px}.page-head{align-items:center}.two{flex-direction:column}}
+    .workspace{color:var(--ink,#292723)}
+    .page-head{display:flex;justify-content:space-between;align-items:flex-start}.eyebrow{font-size:var(--font-size-xs);letter-spacing:.12em;color:var(--brand);font-weight:700}
+    h1{font-size:var(--font-page-title);margin:var(--space-1) 0}.muted,small{color:var(--text-secondary)}.primary,.secondary{border:0;border-radius:var(--radius-md);padding:var(--space-3) var(--space-3);cursor:pointer}
+    .primary{background:var(--copper-action);color:var(--text-inverse)}.secondary{background:var(--surface-hover);color:var(--text-primary)}.notice{background:var(--info-light);padding:var(--space-3);border-radius:var(--radius-md);font-size:var(--font-size-sm);line-height:1.5}
+    .error{color:var(--danger)}.success{color:var(--success)}
+    .panel{background:var(--surface-raised);border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:var(--space-4)}.panel header{display:flex;justify-content:space-between;align-items:center}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:var(--space-3);border-bottom:1px solid var(--border-default);font-size:var(--font-size-sm)}
+    th{color:var(--text-secondary)}.empty{padding:var(--space-4);color:var(--text-secondary)}
+    .drawer{position:fixed;right:0;top:0;bottom:0;width:min(700px,96vw);overflow:auto;background:var(--surface-hover);padding:var(--space-6);z-index:11}
+    .drawer header{display:flex;justify-content:space-between;border-bottom:1px solid var(--border-default);padding-bottom:16px}.drawer h2{margin:var(--space-1) 0}
+    .icon{border:0;background:none;font-size:var(--font-size-3xl);cursor:pointer}.form{display:grid;gap:var(--space-3);padding:var(--space-4) 0}.form label,.mapping-form label{display:grid;gap:var(--space-2);font-size:var(--font-size-sm)}.mapping-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-3);margin:var(--space-4) 0}.mapping-form label{font-size:var(--font-size-sm)}.link{border:0;background:none;color:var(--text-primary);cursor:pointer}
+    input,select{font:inherit;padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-md)}.entry{padding:var(--space-3);background:var(--surface-raised);border:1px solid var(--border-default);border-radius:var(--radius-md)}
+    .entry-head,.two{display:flex;justify-content:space-between;gap:var(--space-3)}.two>*{flex:1}.link{border:0;color:var(--text-primary);background:none}
+    @media(max-width:740px){.workspace{}.page-head{align-items:center}.two{flex-direction:column}}
   `],
 })
 export class M12Page implements OnInit {
   private readonly api = inject(ApiClient);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   readonly accounts = signal<any[]>([]);
   readonly ledgerVersion = signal(0);
   readonly mappingData = signal<any | null>(null);
   readonly vouchers = signal<any[]>([]);
   readonly balances = signal<TrialBalanceRow[]>([]);
   private readonly trialBalanceTotals = signal<Pick<TrialBalanceResponse, 'totalDebit' | 'totalCredit'> | null>(null);
+  readonly voucherDetail = signal<any | null>(null);
+  readonly ledgerBook = signal<any | null>(null);
+  readonly statements = signal<any | null>(null);
+  readonly periods = signal<any[]>([]);
   readonly journalOpen = signal(false);
   readonly saving = signal(false);
+  readonly exportingVouchers = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
   tab = 'trial';
   form: any = {};
   mappingForm: any = {};
   ledgerForm: any = { code: "", name: "", group: "Assets" };
+  ledgerFilter = { ledgerCode: '', from: '', to: '' };
+  stmtFilter = { from: '', to: '' };
+  periodForm = { periodStart: '', reason: '' };
   accountGroups = ["Assets", "Liabilities", "Equity", "Income", "Expenses"];
   lines: any[] = [];
 
-  ngOnInit(): void { this.resetForm(); this.loadTrialBalance(); this.resetMappingForm(); }
+  ngOnInit(): void {
+    this.resetForm();
+    this.resetMappingForm();
+    const voucherId = this.route?.snapshot.paramMap.get('voucherId');
+    if (voucherId) {
+      this.tab = 'vouchers';
+      this.loadVouchers();
+      this.openVoucherDetail(voucherId);
+    } else {
+      this.loadTrialBalance();
+    }
+  }
+
+  exportTallyVouchers(): void {
+    const { from, to } = this.stmtFilter;
+    if (!from || !to || from > to || this.exportingVouchers()) return;
+
+    this.error.set('');
+    this.notice.set('');
+    this.exportingVouchers.set(true);
+    const query = new URLSearchParams({ from, to });
+    this.api.getBlob(`/m12/statements/tally-export?${query}`).pipe(finalize(() => this.exportingVouchers.set(false))).subscribe({
+      next: (file) => {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `tally-vouchers-${from}-${to}.xml`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.notice.set('Posted voucher XML downloaded.');
+      },
+      error: ({ status }) => this.error.set(status === 403 || status === 401
+        ? 'Your accounting access does not cover this export.'
+        : 'Voucher XML could not be downloaded. Try again.'),
+    });
+  }
   loadMappings(): void {
     this.error.set('');
     this.api.get<any>('/m12/ledger-mappings').subscribe({
@@ -243,6 +360,7 @@ export class M12Page implements OnInit {
     ];
   }
   postJournal(): void {
+    if (this.saving()) return;
     this.saving.set(true);
     this.api.post<any, any>('/m12/vouchers/manual', {
       ...this.form, idempotencyKey: crypto.randomUUID(),
@@ -256,6 +374,101 @@ export class M12Page implements OnInit {
         this.loadTrialBalance(); this.loadVouchers();
       },
       error: (error) => { this.saving.set(false); this.error.set(error?.error?.detail ?? 'Voucher could not be posted.'); },
+    });
+  }
+
+  openVoucherDetail(voucherId: string): void {
+    this.api.get<any>(`/m12/vouchers/${voucherId}`).subscribe({
+      next: (data) => this.voucherDetail.set(data),
+      error: () => this.error.set('Voucher detail unavailable.'),
+    });
+  }
+
+  reverseVoucher(voucher: any): void {
+    const reason = window.prompt('Reason for reversing this manual voucher?');
+    if (!reason?.trim()) return;
+    this.saving.set(true);
+    this.api.post<any, any>(`/m12/vouchers/${voucher.voucherId}/reverse`, {
+      reason: reason.trim(),
+    }).subscribe({
+      next: (rev) => {
+        this.saving.set(false);
+        this.notice.set(`Reversal voucher ${rev.number} posted.`);
+        this.openVoucherDetail(voucher.voucherId);
+        this.loadVouchers();
+        this.loadTrialBalance();
+      },
+      error: (err) => { this.saving.set(false); this.error.set(err?.error?.detail ?? 'Voucher reversal failed.'); },
+    });
+  }
+
+  loadLedgerBook(): void {
+    const params = new URLSearchParams();
+    if (this.ledgerFilter.ledgerCode) params.set('ledgerCode', this.ledgerFilter.ledgerCode);
+    if (this.ledgerFilter.from) params.set('from', this.ledgerFilter.from);
+    if (this.ledgerFilter.to) params.set('to', this.ledgerFilter.to);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    this.api.get<any>(`/m12/ledger${qs}`).subscribe({
+      next: (data) => this.ledgerBook.set(data),
+      error: () => this.error.set('General ledger unavailable.'),
+    });
+  }
+
+  loadStatements(): void {
+    const params = new URLSearchParams();
+    if (this.stmtFilter.from) params.set('from', this.stmtFilter.from);
+    if (this.stmtFilter.to) params.set('to', this.stmtFilter.to);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    this.api.get<any>(`/m12/statements${qs}`).subscribe({
+      next: (data) => this.statements.set(data),
+      error: () => this.error.set('Financial statements unavailable.'),
+    });
+  }
+
+  loadPeriods(): void {
+    this.api.get<any[]>('/m12/periods').subscribe({
+      next: (rows) => this.periods.set(rows),
+      error: () => this.error.set('Financial periods unavailable.'),
+    });
+  }
+
+  lockPeriod(): void {
+    if (!this.periodForm.periodStart || !this.periodForm.reason.trim()) {
+      this.error.set('Enter a month start date (YYYY-MM-01) and lock reason.');
+      return;
+    }
+    const start = new Date(`${this.periodForm.periodStart}T00:00:00Z`);
+    const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+    this.saving.set(true);
+    this.api.post<any, any>('/m12/periods/lock', {
+      periodStart: this.periodForm.periodStart,
+      periodEnd: end.toISOString().slice(0, 10),
+      isLocked: true,
+      lockReason: this.periodForm.reason.trim(),
+    }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.periodForm = { periodStart: '', reason: '' };
+        this.notice.set('Financial period locked.');
+        this.loadPeriods();
+      },
+      error: (err) => { this.saving.set(false); this.error.set(err?.error?.detail ?? 'Period lock failed.'); },
+    });
+  }
+
+  unlockPeriod(p: any): void {
+    const reason = window.prompt('Reason for unlocking this period?');
+    if (!reason?.trim()) return;
+    this.saving.set(true);
+    this.api.post<any, any>('/m12/periods/unlock', {
+      periodStart: p.periodStart, reason: reason.trim(),
+    }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.notice.set('Financial period unlocked.');
+        this.loadPeriods();
+      },
+      error: (err) => { this.saving.set(false); this.error.set(err?.error?.detail ?? 'Period unlock failed.'); },
     });
   }
 }

@@ -29,7 +29,6 @@ import { CommonModule } from '@angular/common';
       font-size: var(--font-size-sm);
       font-weight: var(--font-weight-medium);
       white-space: nowrap;
-      transition: all var(--transition-fast);
       cursor: pointer;
       border: 1px solid transparent;
     }
@@ -41,28 +40,33 @@ import { CommonModule } from '@angular/common';
 
     /* Primary Button — Copper Accent */
     .btn-primary {
-      background: var(--primary-copper);
+      background: var(--copper-action);
       color: var(--text-inverse);
       border-color: var(--primary-copper);
-      box-shadow: 0 1px 2px rgba(196, 106, 54, 0.15);
+      box-shadow: var(--button-reflection), var(--shadow-sm);
     }
 
     .btn-primary:hover:not(:disabled) {
-      background: var(--primary-copper-hover);
+      background: var(--copper-action-hover);
       border-color: var(--primary-copper-hover);
-      box-shadow: 0 2px 4px rgba(196, 106, 54, 0.2);
+      box-shadow: var(--button-reflection), var(--shadow-md);
     }
 
     /* Secondary Button */
     .btn-secondary {
-      background: var(--surface);
+      background: var(--surface-glass);
       color: var(--text-heading);
-      border-color: var(--border-default);
+      border-color: var(--border-medium);
+      box-shadow: var(--surface-reflection);
     }
 
     .btn-secondary:hover:not(:disabled) {
-      background: var(--canvas);
+      background: var(--glass-hover);
       border-color: var(--border-medium);
+    }
+
+    .btn-secondary:active:not(:disabled) {
+      box-shadow: var(--glass-pressed-shadow);
     }
 
     /* Ghost Button */
@@ -85,8 +89,9 @@ import { CommonModule } from '@angular/common';
     }
 
     .btn-danger:hover:not(:disabled) {
-      background: #A33628;
-      border-color: #A33628;
+      background: var(--danger-light);
+      border-color: var(--danger-border);
+      color: var(--danger);
     }
 
     /* Sizes */

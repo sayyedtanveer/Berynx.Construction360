@@ -15,7 +15,7 @@ public sealed class TenantApiQuotaExceededException()
 public sealed class TenantEntitlementService(
     BerynxDbContext db,
     ICurrentTenantContext tenantScope,
-    IHttpContextAccessor http)
+    IHttpContextAccessor http) : ITenantEntitlementService
 {
     public async Task RequireModule(
         string moduleCode,
@@ -96,7 +96,7 @@ public sealed class TenantEntitlementService(
 
                 var monthStart = new DateOnly(now.Year, now.Month, 1);
                 var enforceLimit = status != SubscriptionLifecycle.Suspended || write;
-                var accepted = await db.Database.SqlQuery<long>($"""
+                var accepted = (await db.Database.SqlQuery<long>($"""
                     INSERT INTO platform_tenant_api_usage ("TenantId", "MonthStart", "RequestCount")
                     VALUES ({tenantId}, {monthStart}, 1)
                     ON CONFLICT ("TenantId", "MonthStart") DO UPDATE
@@ -104,7 +104,7 @@ public sealed class TenantEntitlementService(
                     WHERE NOT {enforceLimit} OR
                           platform_tenant_api_usage."RequestCount" < {setup.Limits.ApiRequests}
                     RETURNING "RequestCount" AS "Value"
-                    """).SingleOrDefaultAsync(cancellationToken);
+                    """).ToListAsync(cancellationToken)).SingleOrDefault();
                 if (accepted == 0)
                     throw new TenantApiQuotaExceededException();
                 context.Items[meterKey] = true;
@@ -168,12 +168,10 @@ public sealed class TenantEntitlementService(
             .Select(x => x.ModuleCode)
             .OrderBy(x => x)
             .ToListAsync(cancellationToken);
-        if (modules.Count > 0)
-            return modules;
-
         if (subscription is not null)
-            return [];
-        return JsonSerializer.Deserialize<Setup>(tenant.Configuration, Workflow.Json)?.Modules ?? [];
+            return modules;
+        var legacyModules = JsonSerializer.Deserialize<Setup>(tenant.Configuration, Workflow.Json)?.Modules ?? [];
+        return modules.Union(legacyModules, StringComparer.Ordinal).OrderBy(code => code).ToArray();
     }
 
     public async Task EnsureInviteCapacity(CancellationToken cancellationToken = default)

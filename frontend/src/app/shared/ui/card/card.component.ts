@@ -30,31 +30,16 @@ import { CommonModule } from '@angular/common';
   `,
   styles: `
     .card {
-      background: var(--surface);
+      background: var(--surface-glass);
       border: 1px solid var(--border-default);
       border-radius: var(--radius-lg);
       overflow: hidden;
       position: relative;
-    }
-
-    .card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: var(--primary-copper);
-      opacity: 0;
-      transition: opacity var(--transition-fast);
+      box-shadow: var(--surface-reflection);
     }
 
     .card-elevated {
-      box-shadow: var(--shadow-md);
-    }
-
-    .card-elevated:hover::before {
-      opacity: 1;
+      box-shadow: var(--glass-surface-shadow);
     }
 
     .card-header {
@@ -100,13 +85,15 @@ import { CommonModule } from '@angular/common';
     }
 
     .card-hoverable {
-      transition: all var(--transition-fast);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
       cursor: pointer;
     }
 
-    .card-hoverable:hover {
-      border-color: var(--border-medium);
-      box-shadow: var(--shadow-lg);
+    @media (hover: hover) {
+      .card-hoverable:hover {
+        border-color: var(--border-medium);
+        box-shadow: var(--glass-hover-shadow);
+      }
     }
   `,
 })

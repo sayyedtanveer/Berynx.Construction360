@@ -1,23 +1,29 @@
+import { linkedRecordId } from '../../core/layout/linked-record';
+import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { HttpEventType } from '@angular/common/http';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ModalDialogDirective } from '../../shared/ui/modal-dialog.directive';
+import { IconComponent } from '../../shared/ui/icon.component';
 import { ApiClient } from '../../core/api/api-client.service';
+
+interface SupplierCommitment { purchaseOrderLineId: string; number: string; supplierName: string; availableQuantity: number; unitCode: string }
 
 @Component({
   selector: 'app-m08-page',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ModalDialogDirective, IconComponent],
   template: `
-    <main class="workspace">
+    <main class="workspace workroom">
       <header class="page-head">
-        <div><p class="eyebrow">OPERATE · M08 DELIVERY</p><h1>Dispatch board</h1>
+        <div><h1>Dispatch board</h1>
           <p class="muted">Approved delivery schedules, pour windows and trip progress.</p></div>
         <div class="head-actions"><input aria-label="Dispatch date" type="date" [(ngModel)]="date" (change)="load()">
           <button class="secondary" type="button" (click)="load()">Refresh</button></div>
       </header>
-      <p class="notice" role="note">Receiver OTP is not used. Uploads stay private and quarantined until the configured malware scanner reports a clean result; only verified evidence can enter review.</p>
+
       <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
       <p class="success" role="status" *ngIf="notice()">{{ notice() }}</p>
       <p class="loading" *ngIf="loading()">Loading dispatch board…</p>
@@ -25,10 +31,10 @@ import { ApiClient } from '../../core/api/api-client.service';
         <div><small>Scheduled</small><strong>{{ data.totals?.scheduled || 0 }}</strong></div>
         <div><small>Delivered</small><strong>{{ data.totals?.delivered || 0 }}</strong></div>
         <div><small>Pending</small><strong>{{ data.totals?.pending || 0 }}</strong></div>
-        <div><small>Refresh interval</small><strong>30 sec</strong></div>
+
       </section>
       <section class="panel">
-        <header><div><p class="eyebrow">RECEIVER REVIEW</p><h2>Pending delivery evidence</h2></div>
+        <header><div><h2>Pending delivery evidence</h2><small>Receiver OTP is not used. Uploaded evidence is available after the configured malware scanner reports a clean result.</small></div>
           <button class="secondary compact" type="button" (click)="loadPendingEvidence()">Refresh</button></header>
         <p class="error" role="alert" *ngIf="pendingError()">{{ pendingError() }}</p>
         <div class="empty" *ngIf="!pendingError() && !pendingEvidence().length">No submitted delivery evidence is pending review.</div>
@@ -40,8 +46,8 @@ import { ApiClient } from '../../core/api/api-client.service';
         </article>
       </section>
       <section class="panel">
-        <header><div><p class="eyebrow">UNSCHEDULED</p><h2>Approved M06 delivery rows</h2></div></header>
-        <div class="empty" *ngIf="!board().unscheduled?.length">No planned M06 schedules are available for this date.</div>
+        <header><h2>Unscheduled deliveries</h2></header>
+        <div class="empty" *ngIf="!board().unscheduled?.length">No approved deliveries are waiting to be scheduled on this date.</div>
         <article class="card" *ngFor="let row of board().unscheduled">
           <div><strong>{{ row.number }} · {{ row.customerNameSnapshot }}</strong>
             <small>Delivery {{ row.deliveryDate | date:'mediumDate' }} · {{ row.timeWindow || 'Time window not set' }} · {{ row.quantity }}</small>
@@ -50,7 +56,7 @@ import { ApiClient } from '../../core/api/api-client.service';
         </article>
       </section>
       <section class="panel">
-        <header><div><p class="eyebrow">PLANT TIMELINE</p><h2>Pours and trips</h2></div></header>
+        <header><h2>Pours and trips</h2></header>
         <div class="empty" *ngIf="!board().pours?.length">No pours are scheduled for this date.</div>
         <article class="pour" *ngFor="let entry of board().pours">
           <div class="pour-head">
@@ -61,6 +67,7 @@ import { ApiClient } from '../../core/api/api-client.service';
           <p>Scheduled {{ entry.pour.scheduledQuantity }} · Delivered {{ entry.pour.deliveredQuantity }} · Remaining {{ entry.pour.scheduledQuantity - entry.pour.deliveredQuantity }}</p>
           <div class="card" *ngFor="let trip of entry.trips">
             <div><strong>{{ trip.number }} · {{ trip.status }}</strong>
+              <small *ngIf="trip.supplierCarrierReference">Supplier transport · {{ trip.supplierCarrierReference }}</small>
               <small>Load {{ trip.loadedQuantity }} · Delivered {{ trip.deliveredQuantity }} · {{ trip.evidenceState }}</small></div>
             <div class="actions">
               <button *ngIf="trip.status === 'Planned'" class="secondary compact" type="button" (click)="act(trip, 'Loaded')">Loaded</button>
@@ -68,6 +75,7 @@ import { ApiClient } from '../../core/api/api-client.service';
               <button *ngIf="trip.status === 'Dispatched'" class="secondary compact" type="button" (click)="act(trip, 'At site')">At site</button>
               <button *ngIf="trip.status === 'At site'" class="secondary compact" type="button" (click)="act(trip, 'Unloading')">Unloading</button>
               <button *ngIf="trip.status === 'Unloading'" class="primary compact" type="button" (click)="act(trip, 'Completed')">Complete</button>
+              <button *ngIf="trip.supplierCarrierReference && trip.status === 'At site'" class="secondary compact" type="button" (click)="act(trip, 'Rejected')">Record rejection</button>
               <button *ngIf="trip.status === 'Completed' && (trip.evidenceState === 'Rejected' || trip.evidenceState === 'Missing')" class="secondary compact" type="button" (click)="openResubmission(trip)">Resubmit evidence</button>
             </div>
           </div>
@@ -77,12 +85,11 @@ import { ApiClient } from '../../core/api/api-client.service';
         </article>
       </section>
 
-      <div class="backdrop" *ngIf="evidenceReview()" (click)="closeEvidenceReview()"></div>
-      <aside class="drawer" *ngIf="evidenceReview() as review" aria-label="Receiver evidence review">
-        <header><div><p class="eyebrow">SCR-M08-11 · EVIDENCE REVIEW</p><h2>{{ review.number }}</h2></div>
-          <button class="icon" type="button" (click)="closeEvidenceReview()" aria-label="Close">×</button></header>
+      <dialog appModal class="drawer" *ngIf="evidenceReview() as review" aria-label="Receiver evidence review" (cancel)="closeEvidenceReview()" (dismiss)="closeEvidenceReview()">
+        <header><div><h2>{{ review.number }}</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="closeEvidenceReview()" aria-label="Close"><app-icon name="close" /></button></header>
         <p>Receiver {{ review.receiverName }} · completed {{ review.completedAt | date:'medium' }} · {{ review.deliveredQuantity }} delivered</p>
-        <p class="notice" *ngIf="review.attachmentBlocker">{{ review.attachmentBlocker }} Verify is disabled until secure M18 evidence is available.</p>
+        <p class="notice" *ngIf="review.attachmentBlocker">{{ review.attachmentBlocker }} Verification requires secure delivery evidence.</p>
         <div class="line" *ngFor="let asset of review.assets">
           <span>{{ asset.purpose }} · {{ asset.contentType }} · scan {{ asset.scanStatus }}</span>
           <div class="actions"><button class="secondary compact" type="button" (click)="previewEvidence(asset)">Preview securely</button><button class="secondary compact" type="button" (click)="downloadEvidence(asset)">Download</button></div>
@@ -99,12 +106,11 @@ import { ApiClient } from '../../core/api/api-client.service';
         </div>
         <h3>Decision history</h3>
         <div class="line" *ngFor="let item of review.history"><span>{{ item.eventType }} · {{ item.actorUserId }}</span><small>{{ item.receivedAt | date:'medium' }} · {{ item.detailJson }}</small></div>
-      </aside>
+      </dialog>
 
-      <div class="backdrop" *ngIf="evidenceDraft()" (click)="evidenceDraft.set(null)"></div>
-      <aside class="drawer" *ngIf="evidenceDraft() as draft" aria-label="Resubmit receiver evidence">
-        <header><div><p class="eyebrow">M08 · RESUBMISSION</p><h2>{{ draft.trip.number }}</h2></div>
-          <button class="icon" type="button" (click)="evidenceDraft.set(null)" aria-label="Close">×</button></header>
+      <dialog appModal class="drawer" *ngIf="evidenceDraft() as draft" aria-label="Resubmit receiver evidence" (cancel)="evidenceDraft.set(null)" (dismiss)="evidenceDraft.set(null)">
+        <header><div><h2>{{ draft.trip.number }}</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="evidenceDraft.set(null)" aria-label="Close"><app-icon name="close" /></button></header>
         <p class="notice">Select real receiver signature/photo files. Each file stays quarantined until the scanner confirms it is clean. Upload a corrected version after a rejected scan.</p>
         <form class="form-section" (ngSubmit)="submitEvidenceResubmission()">
           <label>Receiver name<input [(ngModel)]="draft.receiverName" name="resubmitReceiver" maxlength="160" required></label>
@@ -117,13 +123,12 @@ import { ApiClient } from '../../core/api/api-client.service';
           <label>Resubmission reason<textarea [(ngModel)]="draft.reason" name="resubmitReason" minlength="3" maxlength="1000" required></textarea></label>
           <button class="primary" type="submit" [disabled]="saving() || uploading() !== '' || !hasCleanEvidence(draft)">Submit evidence for review</button>
         </form>
-      </aside>
-      <div class="backdrop" *ngIf="pourDraft" (click)="pourDraft = null"></div>
-      <aside class="drawer" *ngIf="pourDraft" aria-label="Pour scheduling form">
-        <header><div><p class="eyebrow">SCR-M08-02 · POUR</p><h2>Schedule delivery</h2></div>
-          <button class="icon" type="button" (click)="pourDraft = null" aria-label="Close">×</button></header>
+      </dialog>
+      <dialog appModal class="drawer form-drawer" *ngIf="pourDraft" aria-label="Pour scheduling form" (cancel)="pourDraft = null" (dismiss)="pourDraft = null">
+        <header><div><h2>Schedule delivery</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="pourDraft = null" aria-label="Close"><app-icon name="close" /></button></header>
         <form class="form-section" (ngSubmit)="savePour()">
-          <p class="notice">{{ pourDraft.customerNameSnapshot }} · {{ pourDraft.quantity }} · M06 schedule {{ pourDraft.scheduleId }}</p>
+        <p class="notice">{{ pourDraft.customerNameSnapshot }} · {{ pourDraft.quantity }} · Delivery schedule {{ pourDraft.scheduleId }}</p>
           <label>Plant ID<input [(ngModel)]="pourDraft.plantId" name="plantId" required></label>
           <div class="two"><label>Window starts<input [(ngModel)]="pourDraft.windowStart" name="windowStart" type="datetime-local" required></label>
             <label>Window ends<input [(ngModel)]="pourDraft.windowEnd" name="windowEnd" type="datetime-local" required></label></div>
@@ -136,32 +141,51 @@ import { ApiClient } from '../../core/api/api-client.service';
           <label>Special instructions<textarea [(ngModel)]="pourDraft.specialInstructions" name="instructions"></textarea></label>
           <button class="primary" type="submit" [disabled]="saving()">Confirm pour</button>
         </form>
-      </aside>
+      </dialog>
 
-      <div class="backdrop" *ngIf="planner()" (click)="planner.set(null)"></div>
-      <aside class="drawer" *ngIf="planner()" aria-label="Trip planner">
-        <header><div><p class="eyebrow">SCR-M08-04 · TRIP PLANNER</p><h2>Plan trips</h2></div>
-          <button class="icon" type="button" (click)="planner.set(null)" aria-label="Close">×</button></header>
+      <dialog appModal class="drawer form-drawer" *ngIf="planner()" aria-label="Trip planner" (cancel)="planner.set(null)" (dismiss)="planner.set(null)">
+        <header><div><h2>Plan trips</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="planner.set(null)" aria-label="Close"><app-icon name="close" /></button></header>
         <form class="form-section" (ngSubmit)="saveTrips()">
-          <p class="notice">Use M03 vehicle capacity when splitting the pour. Server checks vehicle/driver overlap and compliance.</p>
-          <label>Vehicle ID<input [(ngModel)]="tripDraft.vehicleId" name="vehicleId"></label>
-          <label>Driver ID<input [(ngModel)]="tripDraft.driverId" name="driverId"></label>
-          <label>Planned quantity<input [(ngModel)]="tripDraft.plannedQuantity" name="plannedQuantity" type="number" min="0.001" step="0.001" required></label>
-          <label>Lot / heat number<input [(ngModel)]="tripDraft.lotOrHeatNumber" name="lot"></label>
-          <label>MTC reference<input [(ngModel)]="tripDraft.mtcReference" name="mtc"></label>
-          <button class="primary" type="submit" [disabled]="saving()">Save trip plan</button>
+          <p class="notice">Split the pour by registered vehicle capacity or by the quantity available on an acknowledged supplier commitment.</p>
+          <p class="error" role="alert" *ngIf="commitmentError()">{{ commitmentError() }}</p>
+          <fieldset class="form-grouping form-section" *ngFor="let draft of tripDrafts; let i = index" [disabled]="saving()">
+            <legend>Load {{ i + 1 }}</legend>
+            <label *ngIf="canPlanSupplierTransport()">Transport<select [(ngModel)]="draft.transport" [name]="'transport' + i">
+              <option value="registered">Registered vehicle</option><option value="supplier">Supplier-arranged transport</option>
+            </select></label>
+            <ng-container *ngIf="draft.transport === 'supplier'; else registeredTransport">
+              <label>Supplier commitment<select [(ngModel)]="draft.purchaseOrderLineId" [name]="'commitment' + i" required>
+                <option value="">Choose an acknowledged supplier PO</option>
+                <option *ngFor="let source of supplierCommitments()" [value]="source.purchaseOrderLineId">{{ source.number }} · {{ source.supplierName }} · {{ source.availableQuantity }} {{ source.unitCode }} available</option>
+              </select></label>
+              <p *ngIf="!commitmentLoading() && !supplierCommitments().length && !commitmentError()">No supplier commitment available for this plant and sales-order line.</p>
+              <label>Carrier reference<input [(ngModel)]="draft.carrierReference" [name]="'carrier' + i" maxlength="100" required></label>
+            </ng-container>
+            <ng-template #registeredTransport>
+              <label>Vehicle ID<input [(ngModel)]="draft.vehicleId" [name]="'vehicleId' + i"></label>
+              <label>Driver ID<input [(ngModel)]="draft.driverId" [name]="'driverId' + i"></label>
+            </ng-template>
+            <label>Planned quantity<input [(ngModel)]="draft.plannedQuantity" [name]="'plannedQuantity' + i" type="number" min="0.001" step="0.001" required></label>
+            <label>Lot / heat number<input [(ngModel)]="draft.lotOrHeatNumber" [name]="'lot' + i"></label>
+            <label>MTC reference<input [(ngModel)]="draft.mtcReference" [name]="'mtc' + i"></label>
+            <button *ngIf="tripDrafts.length > 1" class="secondary" type="button" (click)="tripDrafts.splice(i, 1)">Remove load</button>
+          </fieldset>
+          <button class="secondary" type="button" [disabled]="saving() || tripDrafts.length >= 100" (click)="tripDrafts.push(newTripDraft())">Add load</button>
+          <p class="error" role="alert" *ngIf="tripPlanError()">{{ tripPlanError() }}</p>
+          <button class="primary" type="submit" [disabled]="saving() || !tripPlanReady()">Save trip plan</button>
         </form>
-      </aside>
+      </dialog>
 
-      <div class="backdrop" *ngIf="actionDraft" (click)="actionDraft = null"></div>
-      <aside class="drawer" *ngIf="actionDraft" aria-label="Trip action form">
-        <header><div><p class="eyebrow">SCR-M08-05 · TRIP ACTION</p><h2>{{ actionDraft.action }} · {{ actionDraft.trip.number }}</h2></div>
-          <button class="icon" type="button" (click)="actionDraft = null" aria-label="Close">×</button></header>
+      <dialog appModal class="drawer form-drawer" *ngIf="actionDraft" aria-label="Trip action form" (cancel)="actionDraft = null" (dismiss)="actionDraft = null">
+        <header><div><h2>{{ actionDraft.action }} · {{ actionDraft.trip.number }}</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="actionDraft = null" aria-label="Close"><app-icon name="close" /></button></header>
         <form class="form-section" (ngSubmit)="saveAction()">
           <label *ngIf="actionDraft.action === 'Loaded'">Loaded quantity<input [(ngModel)]="actionDraft.loadedQuantity" name="loadedQuantity" type="number" min="0.001" step="0.001" required></label>
           <label *ngIf="actionDraft.action === 'Loaded'">Batch slip number<input [(ngModel)]="actionDraft.batchSlipNumber" name="batchSlip" required></label>
           <label *ngIf="actionDraft.action === 'Completed'">Delivered quantity<input [(ngModel)]="actionDraft.deliveredQuantity" name="deliveredQuantity" type="number" min="0" step="0.001" required></label>
           <label *ngIf="actionDraft.action === 'Completed'">Returned quantity<input [(ngModel)]="actionDraft.returnedQuantity" name="returnedQuantity" type="number" min="0" step="0.001"></label>
+          <label *ngIf="actionDraft.action === 'Rejected' || actionDraft.action === 'Completed' && actionDraft.returnedQuantity > 0">Reason<textarea [(ngModel)]="actionDraft.exceptionReason" name="exceptionReason" maxlength="1000" required></textarea></label>
           <ng-container *ngIf="actionDraft.action === 'Completed'">
             <label>Receiver name<input [(ngModel)]="actionDraft.receiverName" name="receiverName" maxlength="160" required></label>
             <label>Receiver mobile<input [(ngModel)]="actionDraft.receiverMobile" name="receiverMobile"></label>
@@ -174,42 +198,43 @@ import { ApiClient } from '../../core/api/api-client.service';
           </ng-container>
           <button class="primary" type="submit" [disabled]="saving()">Save action</button>
         </form>
-      </aside>
+      </dialog>
 
-      <div class="backdrop" *ngIf="timeline()" (click)="timeline.set(null)"></div>
-      <aside class="drawer" *ngIf="timeline()" aria-label="Pour trip timeline">
-        <header><div><p class="eyebrow">SCR-M08-03 · POUR DETAIL</p><h2>{{ timeline().pour.customerNameSnapshot }}</h2></div>
-          <button class="icon" type="button" (click)="timeline.set(null)" aria-label="Close">×</button></header>
+      <dialog appModal class="drawer" *ngIf="timeline()" aria-label="Pour trip timeline" (cancel)="timeline.set(null)" (dismiss)="timeline.set(null)">
+        <header><div><h2>{{ timeline().pour.customerNameSnapshot }}</h2></div>
+          <button class="crystal-icon-button" type="button" (click)="timeline.set(null)" aria-label="Close"><app-icon name="close" /></button></header>
         <p>Ordered/scheduled {{ timeline().pour.scheduledQuantity }} · Delivered {{ timeline().pour.deliveredQuantity }} · Returned {{ timeline().pour.returnedQuantity }}</p>
         <div class="line" *ngFor="let trip of timeline().trips">
           <strong>{{ trip.number }} · {{ trip.status }}</strong>
           <small>{{ trip.loadedAt | date:'short' }} → {{ trip.dispatchedAt | date:'short' }} → {{ trip.arrivedAt | date:'short' }} → {{ trip.completedAt | date:'short' }}</small>
           <small>Evidence: {{ trip.evidenceState }} · {{ trip.receiverName || 'Receiver not recorded' }}</small>
+          @if (trip.purchaseCost !== null && trip.purchaseCost !== undefined) {
+            <small>Dispatch material estimate {{ trip.purchaseCost | currency:'INR' }}</small>
+          }
         </div>
-      </aside>
+      </dialog>
     </main>
   `,
   styles: [`
-    .workspace{padding:28px 32px;max-width:1440px;margin:0 auto;color:var(--ink,#292723)}
-    .page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:20px}
-    .eyebrow{font-size:11px;letter-spacing:.12em;color:var(--copper,#a65d3b);font-weight:700}
-    h1{font-size:30px;margin:4px 0}.muted,small{color:var(--muted,#77736c)}small{display:block;margin-top:4px}
-    .head-actions,.actions,.two{display:flex;gap:10px;align-items:center}.two>*{flex:1}
-    button{font:inherit;border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
-    input,select,textarea{font:inherit;padding:10px 12px;border:1px solid #d7d1c8;border-radius:6px;background:#fff;min-width:0}
-    .primary{background:var(--copper,#a65d3b);color:white}.secondary{background:#eee9e1;color:#39352f}
-    .compact{padding:7px 10px;font-size:12px}.notice{background:#f0e8de;padding:12px;border-radius:6px;font-size:13px;line-height:1.5}
-    .error{color:#a3342a}.success{color:#24734f}.loading,.empty{padding:18px;color:#77736c}
-    .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.metrics div,.panel,.pour{background:#fff;border:1px solid #e3ded6;border-radius:8px;padding:16px}
-    .metrics small{display:block}.metrics strong{font-size:22px}.panel{margin:16px 0}.panel>header{display:flex;justify-content:space-between}
-    .card,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px;margin:10px 0;border:1px solid #e1dbd1;border-radius:7px;background:#fcfbf8}
-    .pour{margin:12px 0}.pour-head{display:flex;justify-content:space-between;align-items:flex-start}.chip{background:#eee9e1;border-radius:20px;padding:4px 9px;font-size:11px}
-    .backdrop{position:fixed;inset:0;background:#19171477;z-index:10}
-    .drawer{position:fixed;right:0;top:0;bottom:0;width:min(620px,95vw);overflow:auto;background:#f7f4ee;padding:24px;z-index:11;box-shadow:-8px 0 30px #0002}
-    .drawer header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ddd6cc;padding-bottom:16px}
-    .drawer h2{margin:4px 0}.icon{background:transparent;font-size:24px}.form-section{display:grid;gap:14px;padding:18px 0}
-    label{display:grid;gap:6px;font-size:13px}.line{display:grid;justify-content:initial}
-    @media(max-width:760px){.workspace{padding:18px 14px}.page-head{display:block}.head-actions{margin-top:14px}.metrics{grid-template-columns:repeat(2,1fr)}.card{align-items:flex-start;flex-direction:column}.two{flex-direction:column}}
+    .workspace{color:var(--ink,#292723)}
+    .page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-6);margin-bottom:var(--space-5)}
+    .eyebrow{font-size:var(--font-size-xs);letter-spacing:.12em;color:var(--brand);font-weight:700}
+    h1{font-size:var(--font-page-title);margin:var(--space-1) 0}.muted,small{color:var(--muted,#77736c)}small{display:block;margin-top:var(--space-1)}
+    .head-actions,.actions,.two{display:flex;gap:var(--space-3);align-items:center}.two>*{flex:1}
+    button{font:inherit;border:0;border-radius:var(--radius-md);padding:var(--space-3) var(--space-3);cursor:pointer}
+    input,select,textarea{font:inherit;padding:var(--space-3) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-md);background:var(--surface-raised);min-width:0}
+    .primary{background:var(--copper-action);color:var(--text-inverse)}.secondary{background:var(--surface-hover);color:var(--text-primary)}
+    .compact{padding:var(--space-2) var(--space-3);font-size:var(--font-size-xs)}.notice{background:var(--info-light);padding:var(--space-3);border-radius:var(--radius-md);font-size:var(--font-size-sm);line-height:1.5}
+    .error{color:var(--danger)}.success{color:var(--success)}.loading,.empty{padding:var(--space-4);color:var(--text-secondary)}
+    .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-3);margin:var(--space-4) 0}.metrics div,.panel,.pour{background:var(--surface-raised);border:1px solid var(--border-default);border-radius:var(--radius-lg);padding:var(--space-4)}
+    .metrics small{display:block}.metrics strong{font-size:22px}.panel{margin:var(--space-4) 0}.panel>header{display:flex;justify-content:space-between}
+    .card,.line{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3);margin:var(--space-3) 0;border:1px solid var(--border-default);border-radius:var(--radius-lg);background:var(--surface-hover)}
+    .pour{margin:var(--space-3) 0}.pour-head{display:flex;justify-content:space-between;align-items:flex-start}.chip{background:var(--surface-hover);border-radius:var(--radius-md);padding:var(--space-1) var(--space-2);font-size:var(--font-size-xs)}
+    .drawer{position:fixed;right:0;top:0;bottom:0;width:min(620px,95vw);overflow:auto;background:var(--surface-hover);padding:var(--space-6);z-index:11;box-shadow:var(--shadow-md)}
+    .drawer header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border-default);padding-bottom:16px}
+    .drawer h2{margin:var(--space-1) 0}.icon{background:transparent;font-size:var(--font-size-3xl)}.form-section{display:grid;gap:var(--space-3);padding:var(--space-4) 0}
+    label{display:grid;gap:var(--space-2);font-size:var(--font-size-sm)}.line{display:grid;justify-content:initial}
+    @media(max-width:760px){.workspace{}.page-head{display:block}.head-actions{margin-top:var(--space-3)}.metrics{grid-template-columns:repeat(2,1fr)}.card{align-items:flex-start;flex-direction:column}.two{flex-direction:column}}
   `],
 })
 export class M08Page implements OnInit, OnDestroy {
@@ -232,13 +257,26 @@ export class M08Page implements OnInit, OnDestroy {
   readonly notice = signal('');
   pourDraft: any | null = null;
   readonly planner = signal<any | null>(null);
+  readonly canPlanSupplierTransport = signal(false);
+  readonly supplierCommitments = signal<SupplierCommitment[]>([]);
+  readonly tripPlanError = signal('');
+  readonly commitmentLoading = signal(false);
+  readonly commitmentError = signal('');
   actionDraft: any | null = null;
   readonly timeline = signal<any | null>(null);
   date = new Date().toISOString().slice(0, 10);
   private refreshHandle?: ReturnType<typeof setInterval>;
 
+  private readonly route = inject(ActivatedRoute, { optional: true });
+
   ngOnInit(): void {
     this.load();
+    const record = linkedRecordId(this.route);
+    if (record) this.openDetail({ pourId: record });
+    this.api.get<{ permissions?: string[] }>('/m02/context').subscribe({ next: context => {
+      const permissions = context.permissions ?? [];
+      this.canPlanSupplierTransport.set(permissions.includes('m08.trips.supplier_transport') && permissions.includes('m07.purchase_orders.view'));
+    } });
     this.refreshHandle = setInterval(() => this.load(), 30_000);
   }
 
@@ -538,29 +576,48 @@ export class M08Page implements OnInit, OnDestroy {
 
   openPlanner(pour: any): void {
     this.planner.set(pour);
-    this.tripDraft = {
-      vehicleId: '', driverId: '', plannedQuantity: pour.scheduledQuantity - pour.deliveredQuantity,
-      lotOrHeatNumber: '', mtcReference: '',
-    };
+    this.tripPlanError.set('');
+    this.tripDrafts = [this.newTripDraft(pour.scheduledQuantity - pour.deliveredQuantity)];
+    this.commitmentError.set('');
+    this.supplierCommitments.set([]);
+    this.commitmentLoading.set(false);
+    if (!this.canPlanSupplierTransport()) return;
+    this.commitmentLoading.set(true);
+    this.api.get<{ rows: SupplierCommitment[] }>(`/m08/pours/${pour.pourId}/supplier-commitments`).subscribe({
+      next: ({ rows }) => { if (this.planner() === pour) { this.supplierCommitments.set(rows); this.commitmentLoading.set(false); } },
+      error: () => { if (this.planner() === pour) { this.commitmentError.set('Supplier commitments could not be loaded. Reload the pour to retry.'); this.commitmentLoading.set(false); } },
+    });
   }
 
-  tripDraft: any = {};
+  tripDrafts: ReturnType<M08Page['newTripDraft']>[] = [];
+  newTripDraft(plannedQuantity = 0) {
+    return { transport: 'registered', purchaseOrderLineId: '', carrierReference: '', vehicleId: '', driverId: '',
+      plannedQuantity, lotOrHeatNumber: '', mtcReference: '' };
+  }
+
+  tripPlanReady(): boolean {
+    return this.tripDrafts.length > 0 && this.tripDrafts.every(draft => draft.plannedQuantity > 0 &&
+      (draft.transport !== 'supplier' || !!draft.purchaseOrderLineId && !!draft.carrierReference.trim()));
+  }
+
   saveTrips(): void {
     const pour = this.planner();
-    if (!pour) return;
+    if (!pour || this.saving() || !this.tripPlanReady()) return;
     this.saving.set(true);
+    this.tripPlanError.set('');
     this.api.post<any, any>(`/m08/pours/${pour.pourId}/trips`, {
       version: pour.version,
-      trips: [{
-        vehicleId: this.tripDraft.vehicleId || null,
-        driverId: this.tripDraft.driverId || null,
-        plannedQuantity: Number(this.tripDraft.plannedQuantity),
-        lotOrHeatNumber: this.tripDraft.lotOrHeatNumber || null,
-        mtcReference: this.tripDraft.mtcReference || null,
-      }],
+      trips: this.tripDrafts.map(draft => ({
+        vehicleId: draft.transport === 'registered' ? draft.vehicleId || null : null,
+        driverId: draft.transport === 'registered' ? draft.driverId || null : null,
+        plannedQuantity: Number(draft.plannedQuantity),
+        lotOrHeatNumber: draft.lotOrHeatNumber || null,
+        mtcReference: draft.mtcReference || null,
+        supplierTransport: draft.transport === 'supplier' ? { purchaseOrderLineId: draft.purchaseOrderLineId, carrierReference: draft.carrierReference } : null,
+      })),
     }).subscribe({
       next: () => { this.saving.set(false); this.planner.set(null); this.notice.set('Trip plan saved.'); this.load(); },
-      error: (error) => { this.saving.set(false); this.error.set(error?.error?.detail ?? 'Trip plan failed validation.'); },
+      error: (error) => { this.saving.set(false); this.tripPlanError.set(error?.error?.detail ?? 'Trip plan failed validation.'); },
     });
   }
 
@@ -569,28 +626,34 @@ export class M08Page implements OnInit, OnDestroy {
       trip, action, loadedQuantity: trip.plannedQuantity,
       deliveredQuantity: trip.loadedQuantity, returnedQuantity: 0,
       batchSlipNumber: '', receiverName: '', receiverMobile: '',
+      exceptionReason: '',
       signatureReference: '', photoReference: '', evidenceUploads: {}, selectedSignatureFile: null, selectedPhotoFile: null,
     };
     this.loadPendingScans(this.actionDraft);
   }
   saveAction(): void {
+    if (this.saving()) return;
     const form = this.actionDraft;
     if (!form) return;
     if (form.action === 'Completed' && !form.receiverName.trim()) {
       this.error.set('Receiver name is required to complete the delivery.');
       return;
     }
+    if ((form.action === 'Rejected' || form.action === 'Completed' && Number(form.returnedQuantity) > 0) && !form.exceptionReason?.trim()) {
+      this.error.set('Enter the reason for the rejection or return.');
+      return;
+    }
     this.saving.set(true);
     this.api.post<any, any>(`/m08/trips/${form.trip.tripId}/actions`, {
-      actionId: crypto.randomUUID(), version: form.trip.version, action: form.action,
-      deviceAt: new Date().toISOString(),
+      actionId: form.actionId ??= crypto.randomUUID(), version: form.trip.version, action: form.action,
+      deviceAt: form.deviceAt ??= new Date().toISOString(),
       loadedQuantity: form.action === 'Loaded' ? Number(form.loadedQuantity) : null,
       deliveredQuantity: form.action === 'Completed' ? Number(form.deliveredQuantity) : null,
       returnedQuantity: form.action === 'Completed' ? Number(form.returnedQuantity || 0) : null,
       batchSlipNumber: form.batchSlipNumber || null,
       receiverName: form.receiverName || null, receiverMobile: form.receiverMobile || null,
       signatureReference: null, photoReference: null,
-      exceptionType: null, exceptionReason: null,
+      exceptionType: null, exceptionReason: form.exceptionReason?.trim() || null,
     }).subscribe({
       next: (result) => {
         this.saving.set(false); this.actionDraft = null;

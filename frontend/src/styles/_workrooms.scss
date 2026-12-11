@@ -1,0 +1,104 @@
+@use 'breakpoints' as bp;
+
+.workroom {
+  max-inline-size: var(--page-max-width);
+  min-inline-size: 0;
+  margin-inline: auto;
+  padding: var(--page-padding);
+}
+
+.workroom > :is(.page-head, .page-header, .heading) {
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin-block-end: var(--space-5);
+}
+
+.workroom :is(.panel, .table-panel) {
+  min-inline-size: 0;
+  background-color: var(--surface-raised);
+  background-image: var(--glass-opaque);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--surface-reflection), var(--shadow-sm);
+}
+
+.workroom :is(.table-wrap, .table-scroll, .stmt-body) { max-inline-size: 100%; min-inline-size: 0; overflow-x: auto; }
+.workroom :is(.filters, .toolbar, .actions-head, .head-actions, .row-actions, .actions) { flex-wrap: wrap; }
+.workroom :is(input, textarea, select) { min-inline-size: 0; }
+.workroom :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
+  border-color: var(--brand);
+  outline-color: var(--focus-ring);
+}
+
+.workroom :is(.toolbar, .controls, .table-tools, .stmt-filters) {
+  padding: var(--space-3);
+  background-color: var(--surface);
+  background-image: var(--surface-glass);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--surface-reflection);
+}
+
+.workroom .crystal-tabs { margin-block: var(--space-4); }
+.workroom .empty { text-align: start; }
+.workroom .numeric { font-variant-numeric: tabular-nums; }
+.workroom :is(th, td).numeric { text-align: end; }
+.workroom .transaction-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border-default);
+  background: var(--surface);
+}
+.workroom .form-grouping {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+.workroom .form-grouping legend { padding-inline: var(--space-1); font-weight: var(--font-weight-semibold); }
+
+.workroom dialog.drawer {
+  inset: 0 0 0 auto;
+  margin: 0;
+  height: 100dvh;
+  max-height: none;
+  max-width: 100%;
+  border: 0;
+  border-inline-start: 1px solid var(--border-default);
+  background: var(--surface);
+  background-image: var(--glass-opaque);
+  color: var(--text-primary);
+  box-shadow: var(--surface-reflection), var(--shadow-xl);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workroom dialog.drawer::backdrop { background: var(--overlay); }
+.workroom dialog.drawer > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: var(--space-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-default);
+}
+.workroom dialog.drawer.form-drawer { width: min(100%, 52rem); }
+.workroom dialog.drawer .crystal-icon-button { flex: none; }
+
+.workroom .adhoc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.workroom .adhoc-grid > * { min-inline-size: 0; }
+.workroom .full-field { grid-column: 1 / -1; }
+
+@media (max-width: bp.$compact) {
+  .workroom :is(.filters, .controls, .stmt-filters) > label { min-inline-size: min(100%, 11rem); }
+  .workroom :is(.two, .three, .four, .adhoc-grid) { grid-template-columns: minmax(0, 1fr); }
+  .workroom dialog.drawer { padding: var(--space-4); }
+}

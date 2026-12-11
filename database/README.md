@@ -1,8 +1,10 @@
 # PostgreSQL SQL artifacts and manual deployment
 
-EF Core migrations under `backend/src/Berynx.Infrastructure/Persistence/Migrations/` are the model/schema source of truth. The agent generates and reviews deployment and rollback SQL but **does not connect to, inspect, back up, or modify any database and does not execute SQL**. The owner manually reviews and runs the scripts. Application startup must never call `Database.Migrate`, `EnsureCreated` or execute DDL; do not use `dotnet ef database update`.
+EF Core migrations under `backend/src/Berynx.Infrastructure/Persistence/Migrations/` are the model and schema source of truth. The owner authorizes read-only inspection and normal development application UAT on `127.0.0.1:5432/berynx_construction_dev`. ADR-009 governs deployment. The owner reviews the target, recoverable backup, deployment, verification and guarded rollback before authorizing execution of an exact migration package. Application startup must never call `Database.Migrate`, `EnsureCreated` or execute DDL. Do not use `dotnet ef database update`.
 
 ## Required per-module SQL deliverables
+
+Use additive, backward-compatible schema synchronization across all phases. Review generated deployment SQL for drops, truncation, row deletion, type changes and constraints that could affect existing transactions. Deploy to the approved existing database after a recoverable backup is verified. Keep guarded rollback SQL separate from normal deployment.
 
 For a module that changes the schema, generate SQL matching its EF migration definitions for:
 
@@ -55,16 +57,16 @@ After all M01–M03 migrations and module seeds are manually verified, the optio
 
 Then the owner can explicitly run `backend/tools/Berynx.DevAuthProvisioner/` as documented in `scripts/DEV-AUTH/README.md`. The console app uses ASP.NET Core Identity `UserManager` to hash newly supplied passwords; SQL does not create Identity accounts/password hashes. The tool accepts only Development mode and localhost `berynx_construction_dev`, prompts without echo when credentials are absent, is repeatable, and ordinary provisioning never resets an existing password. A separate explicit `--reset-password <fixture-email>` mode is available only for the documented local fixture accounts; it revokes sessions and audits the reset. The tool does not run migrations.
 
-## Tests and database verification
+## Development verification and isolated tests
 
-- Run builds, unit tests, frontend tests and static checks that do not require a live database.
-- PostgreSQL integration tests use only a separate disposable localhost database whose name ends in `_test`; tests may create/drop an isolated schema there.
-- If no test database is configured, label database-dependent integration coverage **PENDING**. Do not count skipped database tests as passed, and do not attempt to discover credentials by connecting.
-- The owner manually inspects and verifies live migration history, schema objects, triggers, seeds and EF synchronization after script execution.
+- Compare the repository migration IDs and snapshot to the deployed migration history, schema, indexes, constraints and reference seeds using a read-only connection to the named development database. Reuse the owner's approved local authentication settings. Record the actual baseline and deviations.
+- Use real Angular and API workflows for persistent UAT. Keep existing data, add authorized UAT records through those workflows, and verify persistence through refresh, sign-out, sign-in and restart.
+- Integration fixtures may create and drop their own isolated schemas only in a separately authorized, existing disposable loopback database ending in `_test`. Use `BERYNX_TEST_POSTGRES` for that target. Mark the applicable tests pending when unavailable and continue ordinary development verification.
+- Database provisioning, schema changes, history edits, destructive fixture execution and production activity require their own authorization. Follow the [Phase 1 deployment order](scripts/PHASE-1-DEPLOYMENT-ORDER.md) and record schema and functional verification after an owner-approved deployment.
 
 ## Safety boundaries
 
-- The owner's development database, if manually used, is `127.0.0.1:5432`, database `berynx_construction_dev`, user `postgres`. The agent must not connect or execute SQL against it.
+- Direct inspection of the approved development database stays read-only. Persistent changes for UAT go through the existing application API. Keep the development database out of schema-managing tests.
 - Never put credentials in source, committed configuration, scripts, documentation, command output or chat.
 - Never include real user identities, passwords, bearer tokens or provider secrets in seed SQL.
 - Rollback scripts must be guarded against referenced or posted data; destructive changes require separate owner approval.

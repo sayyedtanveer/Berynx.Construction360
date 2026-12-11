@@ -17,7 +17,7 @@ namespace Berynx.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -794,7 +794,7 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("DeviceAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("DriverId")
+                    b.Property<Guid?>("DriverId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("ReceivedAt")
@@ -1163,6 +1163,13 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<string>("SupplierCarrierReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("SupplierPurchaseOrderLineId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal?>("TareWeight")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)");
@@ -1205,11 +1212,15 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "PourId", "Status");
 
+                    b.HasIndex("TenantId", "SupplierPurchaseOrderLineId", "Status");
+
                     b.HasIndex("TenantId", "VehicleId", "Status");
 
                     b.ToTable("m08_trip", null, t =>
                         {
                             t.HasCheckConstraint("CK_m08_trip_quantities", "\"PlannedQuantity\" > 0 AND \"LoadedQuantity\" >= 0 AND \"DeliveredQuantity\" >= 0 AND \"ReturnedQuantity\" >= 0 AND \"WaitingMinutes\" >= 0 AND \"WaitingCharge\" >= 0 AND \"PartLoadCharge\" >= 0");
+
+                            t.HasCheckConstraint("CK_m08_trip_supplier_transport", "(\"SupplierPurchaseOrderLineId\" IS NULL AND \"SupplierCarrierReference\" IS NULL) OR (\"SupplierPurchaseOrderLineId\" IS NOT NULL AND NULLIF(btrim(\"SupplierCarrierReference\"), '') IS NOT NULL AND \"VehicleId\" IS NULL AND \"DriverId\" IS NULL)");
 
                             t.HasCheckConstraint("CK_m08_trip_weights", "(\"GrossWeight\" IS NULL OR \"GrossWeight\" >= 0) AND (\"TareWeight\" IS NULL OR \"TareWeight\" >= 0) AND (\"NetWeight\" IS NULL OR \"NetWeight\" >= 0)");
                         });
@@ -1710,6 +1721,66 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "TripId", "OccurredAt");
 
                     b.ToTable("m18_document_event", (string)null);
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Documents.M18ImportBatch", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ErrorSummaryJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("ImportType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<bool>("IsDryRun")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<int>("SuccessCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("UndoDeadline")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("UndoneAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UndoneByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "BatchId");
+
+                    b.HasIndex("TenantId", "ImportType", "CreatedAt");
+
+                    b.ToTable("m18_import_batch", (string)null);
                 });
 
             modelBuilder.Entity("Berynx.Domain.Expenses.M14Expense", b =>
@@ -2740,6 +2811,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("BillingModeSnapshot")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.Property<string>("BranchGstinSnapshot")
                         .IsRequired()
                         .HasMaxLength(15)
@@ -2749,6 +2824,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("CgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("ChargesTaxableAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -2810,6 +2889,13 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("IrnCancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("IrnCancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Notes")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -2819,6 +2905,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<string>("PlaceOfSupplyOverrideReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("PlaceOfSupplyStateCode")
                         .IsRequired()
@@ -2861,6 +2951,17 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<decimal>("TcsAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("TcsOverridden")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TcsOverrideReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("TcsPriorFySalesSnapshot")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -2928,6 +3029,90 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.ToTable("m10_invoice_challan", null, t =>
                         {
                             t.HasCheckConstraint("CK_m10_invoice_challan_values", "\"Quantity\" > 0 AND \"DeliveredValueSnapshot\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Invoicing.M10InvoiceCharge", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("InvoiceChargeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ChargeCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("ChargeTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<decimal>("IgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsWaived")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OverrideReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("SacCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal>("SgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("SourceOrderChargeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SourceTripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TaxPercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
+
+                    b.Property<string>("TaxSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("WaiverReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("TenantId", "InvoiceChargeId");
+
+                    b.HasIndex("TenantId", "InvoiceId");
+
+                    b.ToTable("m10_invoice_charge", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_m10_invoice_charge_amounts", "\"TaxableAmount\" >= 0 AND \"TaxPercent\" >= 0 AND \"TotalAmount\" >= 0");
                         });
                 });
 
@@ -3407,6 +3592,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<string>("BillingAddress")
                         .HasColumnType("text");
 
+                    b.Property<string>("BillingMode")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
                     b.Property<string>("City")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -3477,6 +3666,15 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<string>("TagsJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
+
+                    b.Property<bool>("TcsApplicable")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TcsExemptionReference")
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly?>("TcsExemptionValidUntil")
+                        .HasColumnType("date");
 
                     b.Property<string>("TdsCategory")
                         .HasColumnType("text");
@@ -4673,6 +4871,9 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DirectSiteTripId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("DriverName")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
@@ -4719,6 +4920,14 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<string>("SupplierDeliveryReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("SupplierDeliveryReferenceKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("SupplierPartyId")
                         .HasColumnType("uuid");
 
@@ -4740,6 +4949,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
                     b.HasKey("TenantId", "GoodsReceiptId");
 
+                    b.HasIndex("TenantId", "DirectSiteTripId")
+                        .IsUnique()
+                        .HasFilter("\"DirectSiteTripId\" IS NOT NULL AND \"Status\" <> 'Cancelled'");
+
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique();
 
@@ -4750,8 +4963,14 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "PurchaseOrderId", "Status");
 
+                    b.HasIndex("TenantId", "SupplierPartyId", "SupplierDeliveryReferenceKey")
+                        .IsUnique()
+                        .HasFilter("\"SupplierDeliveryReferenceKey\" IS NOT NULL AND \"Status\" <> 'Cancelled'");
+
                     b.ToTable("m07_goods_receipt", null, t =>
                         {
+                            t.HasCheckConstraint("CK_m07_goods_receipt_direct_site", "(\"DirectSiteTripId\" IS NULL AND \"SupplierDeliveryReference\" IS NULL AND \"SupplierDeliveryReferenceKey\" IS NULL) OR (\"DirectSiteTripId\" IS NOT NULL AND \"SiteId\" IS NOT NULL AND NULLIF(btrim(\"SupplierDeliveryReference\"), '') IS NOT NULL AND NULLIF(btrim(\"SupplierDeliveryReferenceKey\"), '') IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_m07_goods_receipt_status", "\"Status\" IN ('Draft', 'Pending approval', 'Posted', 'Cancelled')");
 
                             t.HasCheckConstraint("CK_m07_goods_receipt_weights", "(\"GrossWeight\" IS NULL OR \"GrossWeight\" >= 0) AND (\"TareWeight\" IS NULL OR \"TareWeight\" >= 0) AND (\"NetWeight\" IS NULL OR \"NetWeight\" >= 0)");
@@ -5135,10 +5354,17 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("PurchaseOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
+
+                    b.Property<string>("SubmissionFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(18, 2)
@@ -5269,6 +5495,127 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Berynx.Domain.Procurement.M07SupplierOffer", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Availability")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Discount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("Freight")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int?>("LeadTimeDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Loading")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("MinimumQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("OtherCharges")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PaymentTerms")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("PlantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Preferred")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Pumping")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PurchaseUnitCode")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("RecoverableTax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ServiceArea")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<Guid>("SupplierPartyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Tax")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("Unloading")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "OfferId");
+
+                    b.HasIndex("TenantId", "PlantId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.HasIndex("TenantId", "PurchaseUnitCode");
+
+                    b.HasIndex("TenantId", "SupplierPartyId");
+
+                    b.HasIndex("TenantId", "BranchId", "SupplierPartyId", "ProductId");
+
+                    b.HasIndex("TenantId", "BranchId", "ProductId", "SupplierPartyId", "PlantId", "PurchaseUnitCode", "EffectiveFrom");
+
+                    b.ToTable("m07_supplier_offer", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_m07_supplier_offer_base_amounts", "\"Rate\" >= 0 AND \"MinimumQuantity\" >= 0 AND \"LeadTimeDays\" >= 0");
+
+                            t.HasCheckConstraint("CK_m07_supplier_offer_dates", "\"EffectiveTo\" IS NULL OR \"EffectiveTo\" >= \"EffectiveFrom\"");
+                        });
+                });
+
             modelBuilder.Entity("Berynx.Domain.Procurement.M07SupplierPayment", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -5280,6 +5627,9 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("BankCharges")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -5314,14 +5664,28 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PostedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReferenceKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("ReferenceNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ReversalJournalId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
+
+                    b.Property<string>("SubmissionFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<Guid>("SupplierPartyId")
                         .HasColumnType("uuid");
@@ -5334,12 +5698,24 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
 
+                    b.Property<string>("WithholdingSnapshotJson")
+                        .HasColumnType("jsonb");
+
                     b.HasKey("TenantId", "SupplierPaymentId");
 
                     b.HasIndex("TenantId", "Number")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"BranchId\" IS NULL");
+
+                    b.HasIndex("TenantId", "BranchId", "Number")
+                        .IsUnique()
+                        .HasFilter("\"BranchId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "SupplierPartyId", "PaymentDate");
+
+                    b.HasIndex("TenantId", "BranchId", "PaymentMode", "ReferenceKey")
+                        .IsUnique()
+                        .HasFilter("\"ReferenceKey\" IS NOT NULL AND \"Status\" = 'Posted'");
 
                     b.ToTable("m07_supplier_payment", null, t =>
                         {
@@ -5369,13 +5745,113 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "SupplierInvoiceId");
 
-                    b.HasIndex("TenantId", "SupplierPaymentId", "SupplierInvoiceId")
-                        .IsUnique();
+                    b.HasIndex("TenantId", "SupplierPaymentId", "SupplierInvoiceId");
 
                     b.ToTable("m07_supplier_payment_allocation", null, t =>
                         {
                             t.HasCheckConstraint("CK_m07_supplier_payment_allocation_amount", "\"Amount\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Promotion.M17Campaign", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("RecipientCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ScheduledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SentCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "CampaignId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("m17_campaign", (string)null);
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Promotion.M17CampaignRecipient", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ContactPhone")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.HasKey("TenantId", "RecipientId");
+
+                    b.HasIndex("TenantId", "CampaignId", "Status");
+
+                    b.ToTable("m17_campaign_recipient", (string)null);
                 });
 
             modelBuilder.Entity("Berynx.Domain.Promotion.M17CatalogueItem", b =>
@@ -5475,6 +5951,64 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.ToTable("m17_consent_record", (string)null);
                 });
 
+            modelBuilder.Entity("Berynx.Domain.Promotion.M17MessageTemplate", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BodyText")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FooterText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("HeaderText")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId", "TemplateId");
+
+                    b.HasIndex("TenantId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("m17_message_template", (string)null);
+                });
+
             modelBuilder.Entity("Berynx.Domain.Promotion.M17PromotionEvent", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -5525,6 +6059,13 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ChallanId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("ClaimedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("CreditNoteId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CustomerPartyId")
                         .HasColumnType("uuid");
 
@@ -5545,10 +6086,17 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ReplacementChallanId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Resolution")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone");
@@ -5561,6 +6109,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("SampleId")
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("SettledAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<Guid?>("SiteId")
                         .HasColumnType("uuid");
@@ -5717,6 +6269,12 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("StandardReference")
                         .IsRequired()
                         .HasMaxLength(240)
@@ -5732,6 +6290,8 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "CriteriaId");
 
                     b.HasIndex("TenantId", "CreatedByUserId");
+
+                    b.HasIndex("TenantId", "SiteId", "ProjectId");
 
                     b.HasIndex("TenantId", "MaterialType", "Grade", "TestAgeDays", "EffectiveFrom")
                         .IsUnique();
@@ -5794,6 +6354,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("SampleId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BatchReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid");
 
@@ -5814,13 +6378,29 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<string>("HeatNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<Guid>("IdempotencyKey")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("LotNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("MaterialGrade")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
 
                     b.Property<string>("MaterialType")
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
+
+                    b.Property<string>("MillCertificateReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("uuid");
@@ -6312,6 +6892,9 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("MaterialCostEstimateJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<Guid?>("PriceListId")
                         .HasColumnType("uuid");
 
@@ -6428,6 +7011,165 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.ToTable("m05_quotation_link", (string)null);
                 });
 
+            modelBuilder.Entity("Berynx.Domain.Receivables.M11Note", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerPartyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("IgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("NoteDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("NoteType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PostedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("ReasonCategory")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal>("RoundOffAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("SgstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<decimal>("TaxPercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
+
+                    b.Property<string>("TaxTreatment")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<decimal>("TaxableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("VoucherId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "NoteId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "InvoiceId");
+
+                    b.HasIndex("TenantId", "VoucherId");
+
+                    b.HasIndex("TenantId", "CustomerPartyId", "NoteDate", "Status");
+
+                    b.ToTable("m11_note", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_m11_note_amounts", "\"TaxableAmount\" > 0 AND \"TaxPercent\" >= 0 AND \"TotalAmount\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Receivables.M11NoteEvent", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DetailJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("NoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "EventId");
+
+                    b.HasIndex("TenantId", "NoteId", "OccurredAt");
+
+                    b.ToTable("m11_note_event", (string)null);
+                });
+
             modelBuilder.Entity("Berynx.Domain.Receivables.M11PromiseToPay", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -6494,6 +7236,10 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("AdvanceRefundedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<decimal>("AllocatedAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -6506,8 +7252,35 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<DateOnly?>("BankDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("BankReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<Guid>("BranchId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ChequeBouncedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ChequeClearedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ChequeDepositedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChequeStatus")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -6525,6 +7298,9 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsReconciled")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Notes")
                         .IsRequired()
@@ -6571,12 +7347,41 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("VoucherId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("WriteOffApprovalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("WriteOffAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WriteOffByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WriteOffInvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WriteOffReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("WriteOffVoucherId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("WrittenOffAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.HasKey("TenantId", "ReceiptId");
 
                     b.HasIndex("TenantId", "IdempotencyKey")
                         .IsUnique();
 
                     b.HasIndex("TenantId", "VoucherId");
+
+                    b.HasIndex("TenantId", "WriteOffApprovalId");
+
+                    b.HasIndex("TenantId", "WriteOffInvoiceId");
+
+                    b.HasIndex("TenantId", "WriteOffVoucherId");
 
                     b.HasIndex("TenantId", "CustomerPartyId", "ReceiptDate", "Status");
 
@@ -7020,6 +7825,9 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("ConfirmedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ConfirmedPurchaseCostsJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("CostStatus")
                         .IsRequired()
@@ -7598,8 +8406,7 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.HasOne("Berynx.Domain.Masters.M03Driver", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "DriverId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Berynx.Domain.Delivery.M08Trip", null)
                         .WithMany()
@@ -7675,6 +8482,11 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.HasOne("Berynx.Domain.IdentityAccess.M02User", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ReceiverVerifiedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Berynx.Domain.Procurement.M07PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SupplierPurchaseOrderLineId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Berynx.Domain.Masters.M03Vehicle", null)
@@ -8079,6 +8891,15 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Berynx.Domain.Invoicing.M10InvoiceCharge", b =>
+                {
+                    b.HasOne("Berynx.Domain.Invoicing.M10Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Berynx.Domain.Invoicing.M10InvoiceEvent", b =>
                 {
                     b.HasOne("Berynx.Domain.Invoicing.M10Invoice", null)
@@ -8358,6 +9179,11 @@ namespace Berynx.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Berynx.Domain.Procurement.M07GoodsReceipt", b =>
                 {
+                    b.HasOne("Berynx.Domain.Delivery.M08Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DirectSiteTripId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Berynx.Domain.Procurement.M07PurchaseOrder", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "PurchaseOrderId")
@@ -8464,6 +9290,32 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.HasOne("Berynx.Domain.Procurement.M07SupplierInvoice", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "SupplierInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Procurement.M07SupplierOffer", b =>
+                {
+                    b.HasOne("Berynx.Domain.Masters.M03Plant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PlantId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Berynx.Domain.Masters.M03Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Berynx.Domain.Masters.M03Unit", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PurchaseUnitCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Berynx.Domain.Masters.M03Party", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "SupplierPartyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -8758,6 +9610,34 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Berynx.Domain.Receivables.M11Note", b =>
+                {
+                    b.HasOne("Berynx.Domain.Masters.M03Party", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CustomerPartyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Berynx.Domain.Invoicing.M10Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Berynx.Domain.Accounting.M12Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "VoucherId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Berynx.Domain.Receivables.M11NoteEvent", b =>
+                {
+                    b.HasOne("Berynx.Domain.Receivables.M11Note", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "NoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Berynx.Domain.Receivables.M11PromiseToPay", b =>
                 {
                     b.HasOne("Berynx.Domain.Masters.M03Party", null)
@@ -8783,6 +9663,21 @@ namespace Berynx.Infrastructure.Persistence.Migrations
                     b.HasOne("Berynx.Domain.Accounting.M12Voucher", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "VoucherId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Berynx.Domain.IdentityAccess.M02ApprovalRequest", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WriteOffApprovalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Berynx.Domain.Invoicing.M10Invoice", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WriteOffInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Berynx.Domain.Accounting.M12Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WriteOffVoucherId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

@@ -2,10 +2,17 @@ using Berynx.Application.Tenancy;
 using Berynx.Domain.IdentityAccess;
 using Berynx.Domain.Onboarding;
 using Berynx.Infrastructure.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+
+if (args is ["--workspace-uat-manifest"])
+{
+    WorkspaceUat.PrintManifest();
+    return 0;
+}
 
 if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development",
         StringComparison.Ordinal) ||
@@ -17,10 +24,11 @@ if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
     return 2;
 }
 
-if (args.Length != 0 && (args.Length != 2 || args[0] != "--reset-password"))
+var workspaceUat = args is ["--workspace-uat"];
+if (!workspaceUat && args.Length != 0 && (args.Length != 2 || args[0] != "--reset-password"))
 {
     Console.Error.WriteLine(
-        "Usage: run without arguments to provision fixtures, or --reset-password <local-fixture-email> to reset one.");
+        "Usage: run without arguments for the original fixtures, --reset-password <local-fixture-email> to reset one, or --workspace-uat for the approved Phase 1 workspace fixtures.");
     return 2;
 }
 
@@ -65,6 +73,7 @@ UserDefinition[] userDefinitions =
 ];
 var services = new ServiceCollection();
 services.AddLogging();
+services.AddDataProtection().UseEphemeralDataProtectionProvider();
 services.AddSingleton(tenantScope);
 services.AddScoped<ICurrentTenantContext>(provider => provider.GetRequiredService<MutableTenantContext>());
 services.AddDbContext<BerynxDbContext>(options => options.UseNpgsql(connection.ConnectionString));
@@ -190,6 +199,10 @@ try
 
     tenantScope.TenantId = tenantId;
     var setup = OnboardingStore.Decode(tenant);
+    if (workspaceUat)
+        return await WorkspaceUat.Provision(db, scope.ServiceProvider.GetRequiredService<UserManager<M02IdentityUser>>(),
+            tenant, setup);
+
     var requiredRoles = userDefinitions.Select(definition => definition.RoleKey).Distinct().ToArray();
     var availableRoles = await db.Set<M02Role>().Select(row => row.RoleKey).ToListAsync();
     var missingRoles = requiredRoles.Except(availableRoles, StringComparer.Ordinal).ToArray();

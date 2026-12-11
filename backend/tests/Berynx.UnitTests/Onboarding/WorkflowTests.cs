@@ -33,6 +33,43 @@ public class WorkflowTests
         Assert.That(SetupRules.Number(series,4,new(2026,4,1),1),Is.EqualTo("I/2627/0001"));
         Assert.Throws<ValidationException>(()=>SetupRules.Number(series with {Prefix=new string('A',15)},4,new(2026,4,1),1));
     }
+    [Test]
+    public void LocationSetupSeedsDistinctDefaultNumbersAndPreservesExistingBranches()
+    {
+        const string gstin = "27AAPFU0939F1ZV";
+        var first = new Branch(Guid.NewGuid(), "Main", "Main address", gstin);
+        var second = new Branch(Guid.NewGuid(), "East", "East address", gstin);
+        var third = new Branch(Guid.NewGuid(), "West", "West address", gstin);
+        var setup = new Setup
+        {
+            Company = new("Legal", "Trade", "AAPFU0939F", "Address", null, null, false, false, false, null),
+            NumberingDefaults = SetupRules.Documents.ToDictionary(document => document, _ => Workflow.DefaultNumberingPattern)
+        };
+        const string configuredPattern = "Q/{BRANCH}/{FY}/{SEQ:6}";
+        setup.NumberingDefaults["Quotation"] = configuredPattern;
+
+        Workflow.Save(setup, 2, JsonSerializer.SerializeToElement(new Locations([gstin], [first, second], []), Workflow.Json));
+        Workflow.Save(setup, 3, JsonSerializer.SerializeToElement(new Fiscal(4, [..setup.Series]), Workflow.Json));
+        var existing = setup.Series.ToArray();
+
+        Workflow.Save(setup, 2, JsonSerializer.SerializeToElement(new Locations([gstin], [second, first, third], []), Workflow.Json));
+        Workflow.Save(setup, 2, JsonSerializer.SerializeToElement(new Locations([gstin], [first, third, second], []), Workflow.Json));
+
+        var date = new DateOnly(2026, 4, 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(setup.Series.Take(existing.Length), Is.EqualTo(existing));
+            Assert.That(setup.Series, Has.Count.EqualTo(3 * SetupRules.Documents.Length));
+            Assert.That(Workflow.Checklist(setup, 0).Where(check => check.Route == "numbering").Select(check => check.Passed),
+                Is.EqualTo(new[] { true, true }));
+            Assert.That(setup.Series.Where(series => series.Document == "Invoice")
+                .Select(series => SetupRules.Number(series, 4, date, 1)),
+                Is.EqualTo(new[] { "2627/0001", "B2/2627/0001", "B3/2627/0001" }));
+            Assert.That(setup.Series.Where(series => series.Document == "Quotation").Select(series => series.Pattern),
+                Is.EqualTo(Enumerable.Repeat(configuredPattern, 3)));
+        });
+    }
+
     [Test] public void OutstandingRequiresBillAndExactMoney(){
         var item=new OpeningItem{Kind="Customer",Ledger="A",Debit=10};
         Assert.Throws<ValidationException>(item.Validate);

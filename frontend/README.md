@@ -1,9 +1,8 @@
 # Berynx Construction 360 — Frontend
 
 Independent Angular 22 standalone application. The workspace includes lazy
-route loading, shared API and error-handling foundations, authentication guard
-integration points, accessible loading/empty states, and a responsive shell.
-No ERP workflows are implemented in Gate 0.
+route loading, shared API and error handling, authenticated module routes,
+accessible loading and empty states, and a responsive Crystal Glass shell. See the [current Phase 1 checkpoint](../docs/audits/PHASE-1-FINALIZATION-CHECKPOINT.md) for verified workflows and open acceptance items.
 Angular Forms is included; future standalone feature components can import
 `ReactiveFormsModule` without changing the workspace foundation.
 
@@ -34,6 +33,4 @@ npm run build
 npm test
 ```
 
-Vitest is Angular CLI's configured unit-test runner. Route guards and
-authentication session checks are integration points only; the backend does
-not yet expose a login or session endpoint.
+Vitest is Angular CLI's configured unit-test runner. Authentication and guarded workflows use the configured backend API. Use the owner-approved test workspace and role when checking signed-in routes.

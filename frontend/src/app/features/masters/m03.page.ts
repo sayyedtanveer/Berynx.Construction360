@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-base-url.token';
 import { ApiClient } from '../../core/api/api-client.service';
+import { navigationCatalogue } from '../../core/layout/navigation-catalogue';
 import { M03CreateInContextDrawerComponent, M03ContextResource } from './m03-create-in-context-drawer.component';
 
 type FieldType = 'text' | 'number' | 'date' | 'email' | 'checkbox' | 'json' | 'select';
@@ -53,10 +54,14 @@ interface Customer360Response {
     lastOrderAt: string | null;
     ytdSales: number | null;
     ytdProfit: number | null;
+    collections?: number | null;
+    creditUsedPercent?: number | null;
+    showProfit?: boolean;
+    profitReason?: string;
     unavailableReason: string | null;
   };
-  linkedDocuments: { available: boolean; message: string };
-  unavailableIntegrations: string[];
+  sections?: Record<string,{id:string; number:string; status:string}[]>;
+
 }
 
 const COMMON_PARTY_FIELDS: MasterField[] = [
@@ -120,6 +125,7 @@ const CONFIGS: Record<string, MasterConfig> = {
     importType: 'sites',
   },
   contacts: {
+    importType: 'contacts',
     title: 'Contacts',
     endpoint: '/m03/contacts',
     createEndpoint: '/m03/contacts',
@@ -158,16 +164,28 @@ const CONFIGS: Record<string, MasterConfig> = {
     columns: ['legalName', 'gstin', 'city', 'isMsme', 'tdsCategory'],
     importType: 'suppliers',
   },
+  transporters: {
+    title: 'Transporters',
+    endpoint: '/m03/parties?role=Transporter',
+    createEndpoint: '/m03/parties',
+    updateResource: '/m03/parties/:id',
+    updateIdField: 'partyId',
+    deactivateResource: '/m03/parties/:id/deactivate',
+    deactivateIdField: 'partyId',
+    fields: COMMON_PARTY_FIELDS,
+    columns: ['legalName', 'tradeName', 'gstin', 'city'],
+    importType: 'transporters',
+  },
   products: {
     title: 'Products',
-    endpoint: '/m03/products',
+    endpoint: '/m03/products?includeInactive=false',
     createEndpoint: '/m03/products',
     updateResource: '/m03/products/:id',
     updateIdField: 'productId',
     deactivateResource: '/m03/products/:id/deactivate',
     deactivateIdField: 'productId',
     fields: [
-      { key: 'code', label: 'Product code', required: true },
+      { key: 'code', label: 'Product code' },
       { key: 'name', label: 'Product name', required: true },
       { key: 'category', label: 'Category', type: 'select', options: ['RMC', 'Steel', 'Cement', 'Sand', 'Aggregate', 'Other'] },
       { key: 'hsnCode', label: 'HSN code', required: true },
@@ -200,7 +218,8 @@ const CONFIGS: Record<string, MasterConfig> = {
   },
   vehicles: {
     title: 'Vehicles and transit mixers',
-    endpoint: '/m03/vehicles',
+    importType: 'vehicles',
+    endpoint: '/m03/vehicles?includeInactive=false',
     createEndpoint: '/m03/vehicles',
     updateResource: '/m03/vehicles/:id',
     updateIdField: 'vehicleId',
@@ -221,7 +240,8 @@ const CONFIGS: Record<string, MasterConfig> = {
   },
   drivers: {
     title: 'Drivers',
-    endpoint: '/m03/drivers',
+    importType: 'drivers',
+    endpoint: '/m03/drivers?includeInactive=false',
     createEndpoint: '/m03/drivers',
     updateResource: '/m03/drivers/:id',
     updateIdField: 'driverId',
@@ -238,7 +258,8 @@ const CONFIGS: Record<string, MasterConfig> = {
   },
   equipment: {
     title: 'Pumps and equipment',
-    endpoint: '/m03/equipment',
+    importType: 'equipment',
+    endpoint: '/m03/equipment?includeInactive=false',
     createEndpoint: '/m03/equipment',
     updateResource: '/m03/equipment/:id',
     updateIdField: 'equipmentId',
@@ -272,8 +293,9 @@ const CONFIGS: Record<string, MasterConfig> = {
     columns: ['hsnCode', 'ratePercent', 'effectiveFrom', 'effectiveTo', 'isApproved'],
   },
   units: {
+    importType: 'units',
     title: 'Units',
-    endpoint: '/m03/units',
+    endpoint: '/m03/units?includeInactive=false',
     createEndpoint: '/m03/units',
     updateResource: '/m03/units/:id',
     updateIdField: 'unitCode',
@@ -287,8 +309,9 @@ const CONFIGS: Record<string, MasterConfig> = {
     columns: ['unitCode', 'name', 'symbol', 'isActive'],
   },
   'unit-conversions': {
+    importType: 'unit-conversions',
     title: 'Unit conversions',
-    endpoint: '/m03/unit-conversions',
+    endpoint: '/m03/unit-conversions?includeInactive=false',
     createEndpoint: '/m03/unit-conversions',
     deactivateResource: '/m03/unit-conversions/:id/deactivate',
     deactivateIdField: 'conversionId',
@@ -301,7 +324,8 @@ const CONFIGS: Record<string, MasterConfig> = {
   },
   'payment-terms': {
     title: 'Payment terms',
-    endpoint: '/m03/payment-terms',
+    endpoint: '/m03/payment-terms?includeInactive=false',
+    importType: 'payment-terms',
     createEndpoint: '/m03/payment-terms',
     deactivateResource: '/m03/payment-terms/:id/deactivate',
     deactivateIdField: 'paymentTermId',
@@ -313,8 +337,9 @@ const CONFIGS: Record<string, MasterConfig> = {
     columns: ['name', 'dueDays', 'ledgerCode', 'isActive'],
   },
   'charge-types': {
+    importType: 'charge-types',
     title: 'Charge types',
-    endpoint: '/m03/charge-types',
+    endpoint: '/m03/charge-types?includeInactive=false',
     createEndpoint: '/m03/charge-types',
     deactivateResource: '/m03/charge-types/:id/deactivate',
     deactivateIdField: 'chargeTypeId',
@@ -336,6 +361,7 @@ const CONFIGS: Record<string, MasterConfig> = {
     columns: ['name', 'kind', 'upi', 'accountNumber', 'ifsc'],
   },
   plants: {
+    importType: 'plants',
     title: 'Supplier plants',
     endpoint: '/m03/plants',
     createEndpoint: '/m03/plants',
@@ -362,7 +388,7 @@ const CONFIGS: Record<string, MasterConfig> = {
     updateResource: '/m03/price-lists/:id/lines',
     updateIdField: 'priceListId',
     fields: [
-      { key: 'priceListId', label: 'Price list ID', required: true },
+      { key: 'priceListId', label: 'Price list', required: true },
       { key: 'productId', label: 'Product', required: true, contextResource: 'product' },
       { key: 'rate', label: 'Rate', type: 'number', min: 0 },
       { key: 'minimumRate', label: 'Minimum rate', type: 'number', min: 0 },
@@ -425,39 +451,31 @@ const CONFIGS: Record<string, MasterConfig> = {
   },
 };
 
-const NAV = [
-  ['customers', 'Customers'], ['sites', 'Sites'], ['contacts', 'Contacts'],
-  ['suppliers', 'Suppliers'], ['plants', 'Plants'], ['products', 'Products'],
-  ['price-lists', 'Price lists'], ['vehicles', 'Vehicles'], ['drivers', 'Drivers'],
-  ['price-lines', 'Price lines'], ['rmc-rate-cards', 'RMC rate cards'],
-  ['equipment', 'Pumps / equipment'], ['tax', 'Tax / HSN'],
-  ['category-tax-overrides', 'GST overrides'], ['units', 'Units'],
-  ['unit-conversions', 'Conversions'], ['payment-terms', 'Payment terms'],
-  ['charge-types', 'Charge types'], ['bank-accounts', 'Bank / cash'],
-  ['customer-360', 'Customer 360'], ['supplier-bank-accounts', 'Supplier bank accounts'],
-  ['fleet-compliance', 'Fleet compliance'],
-];
+const masterDestinations = navigationCatalogue.find(group => group.label === 'Masters')?.items ?? [];
+const partyFieldKeys = new Set(COMMON_PARTY_FIELDS.map(field => field.key));
+const complianceFields = new Set(['gstin', 'pan', 'isMsme', 'udyamNumber', 'tdsCategory']);
+const wideFields = new Set(['billingAddress', 'address', 'accessNotes', 'description', 'contactEmail']);
 
 @Component({
   selector: 'app-m03-page',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, M03CreateInContextDrawerComponent],
   template: `
-    <main class="page">
+    <main class="page workroom">
       <header class="heading">
         <div>
-          <p class="eyebrow">P1-M03 · Masters</p>
           <h1>{{ config.title }}</h1>
-          <p class="summary">Tenant-scoped construction masters. Changes are audited and referenced records are deactivated, not deleted.</p>
         </div>
-        <a class="back-link" routerLink="/">Workspace</a>
+
       </header>
 
-      <nav class="navigation" aria-label="Master screens">
-        @for (item of navigation; track item[0]) {
-          <a [routerLink]="'/m03/' + item[0]" [class.active]="screen === item[0]">{{ item[1] }}</a>
-        }
-      </nav>
+      @if (relatedDestinations.length) {
+        <nav class="crystal-tabs" aria-label="Related master screens">
+          @for (item of relatedDestinations; track item.path) {
+            <a [routerLink]="item.path" [attr.aria-current]="item.path === '/m03/' + screen ? 'page' : null">{{ item.label }}</a>
+          }
+        </nav>
+      }
 
       @if (error) { <p class="notice error" role="alert">{{ error }}</p> }
       @if (success) { <p class="notice success" role="status">{{ success }}</p> }
@@ -478,7 +496,7 @@ const NAV = [
           </div>
           <p>Expiry alerts use the existing M02 in-app notification store. External delivery is not configured or verified.</p>
           @if (rows.length) {
-            <div class="table-scroll">
+            <div class="table-scroll crystal-table-region" tabindex="0" role="region" aria-label="Master records">
               <table><thead><tr><th>Asset</th><th>Document</th><th>Expires</th><th>Days</th><th>Urgency</th><th>Eligibility</th></tr></thead>
                 <tbody>@for (alert of rows; track alert['id'] + ':' + alert['document']) {
                   <tr>
@@ -505,7 +523,7 @@ const NAV = [
           <h2>Select supplier</h2>
           <div class="form-grid">
             <label>Supplier
-              <select name="selectedSupplierId" [(ngModel)]="selectedSupplierId" (ngModelChange)="onSupplierChanged()">
+              <select [disabled]="saving" name="selectedSupplierId" [(ngModel)]="selectedSupplierId" (ngModelChange)="onSupplierChanged()">
                 <option value="">Select supplier…</option>
                 @for (supplier of rows; track supplier['partyId']) {
                   <option [value]="supplier['partyId']">{{ supplier['legalName'] }} · {{ supplier['partyId'] }}</option>
@@ -516,7 +534,7 @@ const NAV = [
               <button type="button" (click)="loadSupplierAccounts()" [disabled]="!selectedSupplierId || loading">
                 Load accounts
               </button>
-              @if (bankCapabilities?.canCreate || bankCapabilities?.canEdit) {
+              @if (bankCapabilities?.canCreate) {
                 <button type="button" class="secondary" (click)="startSupplierBankAccount()">
                   Add bank account
                 </button>
@@ -533,7 +551,7 @@ const NAV = [
               <label>IFSC<input name="ifsc" [(ngModel)]="bankForm.ifsc" required /></label>
               <label>Bank name<input name="bankName" [(ngModel)]="bankForm.bankName" /></label>
               <label>{{ editingBankAccount ? 'Replace account number (optional)' : 'Account number' }}
-                <input name="accountNumber" [(ngModel)]="bankForm.accountNumber"
+                <input type="password" name="accountNumber" [(ngModel)]="bankForm.accountNumber"
                   [required]="!editingBankAccount" autocomplete="off" />
               </label>
               <label class="check-field"><input type="checkbox" name="isPrimary" [(ngModel)]="bankForm.isPrimary" />Primary account</label>
@@ -547,7 +565,7 @@ const NAV = [
         @if (supplierBankAccounts.length) {
           <section class="panel table-panel">
             <h2>Active accounts · masked values only</h2>
-            <div class="table-scroll">
+            <div class="table-scroll crystal-table-region" tabindex="0" role="region" aria-label="Master records">
               <table><thead><tr><th>Holder</th><th>Account number</th><th>IFSC</th><th>Bank</th><th>Primary</th><th>Actions</th></tr></thead>
                 <tbody>@for (account of supplierBankAccounts; track account['bankAccountId']) {
                   <tr>
@@ -587,7 +605,7 @@ const NAV = [
           <h2>Customer 360</h2>
           <form (ngSubmit)="loadCustomer360()" class="form-grid">
             <label>Customer
-              <select name="partyId" [(ngModel)]="form['partyId']" required>
+              <select name="partyId" [(ngModel)]="form['partyId']" (ngModelChange)="customer360 = null; loading = false" required>
                 <option value="">Select customer…</option>
                 @for (customer of customerChoices; track customer['partyId']) {
                   <option [value]="customer['partyId']">{{ customer['legalName'] }} · {{ customer['partyId'] }}</option>
@@ -650,7 +668,12 @@ const NAV = [
             </section>
             <section class="detail-card">
               <h3>Sales and collection metrics</h3>
-              <p class="warning">{{ customer360.metrics.unavailableReason }}</p>
+              <p>Last confirmed order · {{ customer360.metrics.lastOrderAt || 'Unavailable' }}</p>
+              <p>Fiscal year invoiced sales before tax · {{ customer360.metrics.ytdSales ?? 'Unavailable' }}</p>
+              <p>Net posted collections · {{ customer360.metrics.collections ?? 'Unavailable' }}</p>
+              <p>Credit limit used · {{ customer360.metrics.creditUsedPercent == null ? 'Unavailable' : (customer360.metrics.creditUsedPercent | number:'1.0-2') + '%' }}</p>
+              @if (customer360.metrics.showProfit) { <p>Fiscal year profit · {{ customer360.metrics.ytdProfit ?? customer360.metrics.profitReason }}</p> }
+              @if (customer360.metrics.unavailableReason) { <p>{{customer360.metrics.unavailableReason}}</p> }
             </section>
             <section class="detail-card">
               <h3>Activity and audit history</h3>
@@ -664,8 +687,16 @@ const NAV = [
             </section>
             <section class="detail-card">
               <h3>Linked documents</h3>
-              <p>{{ customer360.linkedDocuments.message }}</p>
-              <p>Future integrations: {{ customer360.unavailableIntegrations.join(', ') }}</p>
+              <nav aria-label="Customer transaction history">
+                @for (section of customer360.sections | keyvalue; track section.key) {
+                  <button type="button" class="secondary" [attr.aria-pressed]="selectedSection === section.key" (click)="selectedSection = section.key">{{ section.key }}</button>
+                } @empty { <p>No transaction history is available with your access.</p> }
+              </nav>
+              @if (customer360.sections?.[selectedSection]; as entries) {
+                <h4>{{selectedSection}} · latest 100</h4>
+                @for (entry of entries; track entry.id) { <p>{{entry.number}} · {{entry.status}}</p> }
+                @empty { <p>No linked records.</p> }
+              }
             </section>
           }
         </section>
@@ -673,14 +704,17 @@ const NAV = [
         @if (config.createEndpoint) {
           <section class="panel">
             <div class="section-heading">
-              <h2>Add {{ config.title | lowercase | slice:0:-1 }}</h2>
-              <button type="button" class="secondary" (click)="formOpen = !formOpen">
+              <h2>{{ editingRow ? 'Edit record' : 'New record' }}</h2>
+              <button type="button" class="secondary" (click)="formOpen = !formOpen" [attr.aria-expanded]="formOpen">
                 {{ formOpen ? 'Close form' : 'New record' }}
               </button>
             </div>
             @if (formOpen) {
               <form (ngSubmit)="save()" class="form-grid">
-                @for (field of config.fields; track field.key) {
+                @for (group of fieldGroups; track group.title) {
+                <fieldset class="form-grid form-grouping wide">
+                  <legend>{{ group.title }}</legend>
+                  @for (field of group.fields; track field.key) {
                   @if (field.type === 'checkbox') {
                     <label class="check-field">
                       <input type="checkbox" [name]="field.key" [(ngModel)]="form[field.key]" />
@@ -699,7 +733,7 @@ const NAV = [
                         }
                       </select>
                     </label>
-                  } @else if (contextOptions(field.key).length) {
+                  } @else if (field.key === 'priceListId' || contextOptions(field.key).length) {
                     <label>{{ field.label }}
                       <select [name]="field.key" [(ngModel)]="form[field.key]" [required]="!!field.required">
                         <option value="">Select…</option>
@@ -707,16 +741,22 @@ const NAV = [
                           <option [value]="option.id">{{ option.label }}</option>
                         }
                       </select>
-                      <button type="button" class="secondary context-button" (click)="openContextCreate(field)">
-                        Create {{ field.contextResource }}
-                      </button>
+                      @if (field.contextResource) {
+                        <button type="button" class="secondary context-button" (click)="openContextCreate(field)">
+                          Create {{ field.contextResource }}
+                        </button>
+                      }
                     </label>
                   } @else {
-                    <label>{{ field.label }}
+                    <label [class.wide]="wideFields.has(field.key)">{{ field.label }}
                       <input [type]="field.type ?? 'text'" [name]="field.key"
-                        [(ngModel)]="form[field.key]" [required]="!!field.required" [min]="field.min ?? null" />
+                        [(ngModel)]="form[field.key]" [required]="!!field.required" [min]="field.min ?? null"
+                        [readOnly]="screen === 'products' && field.key === 'code' && !!editingRow"
+                        [placeholder]="screen === 'products' && field.key === 'code' && !editingRow ? 'Generated if blank' : ''" />
                     </label>
                   }
+                }
+                </fieldset>
                 }
                 <div class="actions wide">
                   <button type="submit" [disabled]="saving">{{ saving ? 'Saving…' : (editingRow ? 'Save changes' : 'Save master') }}</button>
@@ -764,30 +804,155 @@ const NAV = [
           </section>
         }
 
+        <section class="panel import-panel" aria-label="Import and export centre">
+          <h2>Import and export centre</h2>
+          <details>
+            <summary>Templates, updates and history by master</summary>
+            <ul>
+              @for (item of workbookMasters; track item.screen) {
+                <li><a [routerLink]="['/m03', item.screen]">{{ item.title }}</a></li>
+              }
+              <li><a routerLink="/m07/procurement" [queryParams]="{ sourcing: '1' }">Supplier offers</a></li>
+            </ul>
+          </details>
+          <p>Choose or drop one Excel workbook. Setup checks sheets in dependency order and skips existing matches.</p>
+          <div class="import-controls" (dragover)="$event.preventDefault()" (drop)="dropSetupWorkbook($event)">
+            <button type="button" class="secondary" (click)="downloadInitialSetup()">Download onboarding workbook</button>
+            <input type="file" accept=".xlsx" aria-label="Choose consolidated onboarding workbook"
+              [disabled]="setupWorkbookBusy" (change)="selectSetupWorkbook($event)">
+            <button type="button" class="secondary" [disabled]="!setupWorkbookFile || setupWorkbookBusy"
+              (click)="submitSetupWorkbook(false)">Preview all sheets</button>
+            @if (setupWorkbookPreview?.batchId && !setupWorkbookPreview?.errorRows?.length) {
+              <button type="button" class="primary" [disabled]="setupWorkbookBusy"
+                (click)="submitSetupWorkbook(true)">Confirm all sheets</button>
+            }
+            <button type="button" class="secondary" (click)="loadSetupWorkbookHistory()">Onboarding history</button>
+          </div>
+          @if (setupWorkbookFile) { <p>Selected workbook {{ setupWorkbookFile.name }}</p> }
+          @if (setupWorkbookBusy) { <p role="status">Processing workbook sheets…</p> }
+          @if (setupWorkbookError) { <p role="alert">{{ setupWorkbookError }}</p> }
+          @if (setupWorkbookMessage) { <p role="status">{{ setupWorkbookMessage }}</p> }
+          @if (setupWorkbookPreview?.errorRows?.length) {
+            <button type="button" class="secondary" (click)="downloadSetupWorkbookErrors()">Download worksheet errors</button>
+          }
+          @for (sheet of setupWorkbookPreview?.sheets ?? setupWorkbookResult?.sheets ?? []; track sheet.entityType) {
+            <details [open]="sheet.errorRows > 0">
+              <summary>{{ sheet.entityType }} · {{ sheet.validRows }} valid · {{ sheet.created }} {{ setupWorkbookResult ? 'created' : 'to create' }} · {{ sheet.skipped }} skipped</summary>
+              <ul>
+                @for (error of setupWorkbookErrors(sheet.entityType); track $index) {
+                  <li>Row {{ error.rowNumber }} · {{ error.message }}</li>
+                }
+              </ul>
+            </details>
+          }
+          @if (setupWorkbookHistory; as history) {
+            <h3>Recent setup workbooks</h3>
+            @for (batch of history; track batch.batchId) {
+              <p>{{ batch.createdAt | date:'medium' }} · {{ batch.status }} · {{ batch.errorCount }} row errors</p>
+            } @empty {
+              <p>No setup workbooks have been uploaded.</p>
+            }
+          }
+        </section>
+
         @if (config.importType) {
           <section class="panel import-panel">
             <h2>Excel / CSV import</h2>
             <p>Preview validates rows and reports duplicate warnings before any master data is changed.</p>
             <div class="import-controls">
-              <button type="button" class="secondary" (click)="downloadTemplate()">Download CSV template</button>
+              <button type="button" class="secondary" (click)="downloadTemplate()">Download Excel template</button>
+              @if (config.importType === 'products') {
+                <button type="button" class="secondary" (click)="downloadProductEdits()">Export products for editing</button>
+                <label>Import purpose
+                  <select [ngModel]="editingProductsViaImport" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="editingProductsViaImport = $event; importPreview = null; importHistory = null" [disabled]="saving">
+                    <option [ngValue]="false">Import products</option>
+                    <option [ngValue]="true">Edit existing products</option>
+                  </select>
+                </label>
+              }
+              @if (config.importType === 'payment-terms') {
+                <button type="button" class="secondary" (click)="downloadPaymentTermEdits()">Export payment terms for editing</button>
+                <label>Import purpose
+                  <select [ngModel]="editingPaymentTermsViaImport" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="editingPaymentTermsViaImport = $event; importPreview = null; importHistory = null" [disabled]="saving">
+                    <option [ngValue]="false">Import payment terms</option>
+                    <option [ngValue]="true">Edit existing payment terms</option>
+                  </select>
+                </label>
+              }
               <input type="file" accept=".xlsx,.csv" (change)="selectImport($event)" aria-label="Choose an Excel or CSV file" />
               <button type="button" class="secondary" (click)="previewImport()" [disabled]="!importFile || saving">
                 Preview import
               </button>
+              <button type="button" class="secondary" (click)="loadImportHistory()">Import history</button>
             </div>
+            @if (importHistory; as history) {
+              <h3>Recent imports</h3>
+              @if (history.length) {
+                <ul>
+                  @for (batch of history; track batch.batchId) {
+                    <li>{{ batch.createdAt | date:'medium' }} · {{ batch.status }} · {{ batch.errorCount }} row errors</li>
+                  }
+                </ul>
+              } @else {
+                <p>No import batches for this master.</p>
+              }
+            }
             @if (importPreview) {
               <p>{{ importPreview.validRows }} valid rows · {{ importPreview.errorRows.length }} row errors</p>
+              @if (productEditMode) {
+                <details open>
+                  <summary>{{ importPreview.productChanges?.length ?? 0 }} products to update</summary>
+                  <ul>
+                    @for (change of importPreview.productChanges ?? []; track change.rowNumber) {
+                      <li>Row {{ change.rowNumber }} · {{ change.code }}
+                        @if (change.previousName !== change.name) {
+                          <span> · Name {{ change.previousName }} → {{ change.name }}</span>
+                        }
+                        @if (change.previousQualityReference !== change.qualityReference) {
+                          <span> · Quality reference {{ change.previousQualityReference || 'None' }} → {{ change.qualityReference || 'None' }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </details>
+              }
+              @if (paymentTermEditMode) {
+                <details open>
+                  <summary>{{ importPreview.paymentTermChanges?.length ?? 0 }} payment terms to update</summary>
+                  <ul>
+                    @for (change of importPreview.paymentTermChanges ?? []; track change.rowNumber) {
+                      <li>Row {{ change.rowNumber }} · {{ change.previousName }}
+                        @if (change.previousName !== change.name) {
+                          <span> · Name {{ change.previousName }} → {{ change.name }}</span>
+                        }
+                        @if (change.previousDueDays !== change.dueDays) {
+                          <span> · Due days {{ change.previousDueDays }} → {{ change.dueDays }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </details>
+              }
               @if (importPreview.duplicateWarnings.length) {
                 <p class="warning">{{ importPreview.duplicateWarnings.length }} possible duplicate rows were found. Review before confirming.</p>
               }
-              <label>Duplicate handling
-                <select [(ngModel)]="duplicateHandling" name="duplicateHandling">
-                  <option value="skip">Skip duplicates</option>
-                  <option value="update">Update existing master</option>
-                </select>
-              </label>
-              <button type="button" (click)="confirmImport()" [disabled]="importPreview.validRows === 0">Confirm valid rows</button>
+              @if (!versionBoundEditMode && !createOnlyImport) {
+                <label>Duplicate handling
+                  <select [(ngModel)]="duplicateHandling" name="duplicateHandling">
+                    <option value="skip">Skip duplicates</option>
+                    <option value="update">Update existing master</option>
+                  </select>
+                </label>
+              }
+              <button type="button" (click)="confirmImport()"
+                [disabled]="saving || importPreview.validRows === 0 ||
+                  (versionBoundEditMode && (importPreview.errorRows.length > 0 || !workbookEditCount))">
+                {{ versionBoundEditMode ? 'Confirm changes' : 'Confirm valid rows' }}
+              </button>
               @if (importPreview.errorRows.length) {
+                <button type="button" class="secondary" (click)="downloadImportErrors()">Download row errors</button>
                 <ul class="errors">
                   @for (rowError of importPreview.errorRows; track rowError.rowNumber) {
                     <li>Row {{ rowError.rowNumber }}: {{ rowError.message }}</li>
@@ -823,7 +988,7 @@ const NAV = [
           @if (!filteredRows().length) {
             <p class="empty">No loaded records match this search.</p>
           } @else {
-          <div class="table-scroll">
+          <div class="table-scroll crystal-table-region" tabindex="0" role="region" aria-label="Master records">
             <table>
               <thead><tr>
                 @for (column of config.columns; track column) { <th scope="col">{{ humanize(column) }}</th> }
@@ -852,52 +1017,50 @@ const NAV = [
     </main>
   `,
   styles: `
-    .page { margin: 0 auto; max-width: 82rem; padding: clamp(1rem, 4vw, 3rem); }
     .heading, .section-heading { align-items: center; display: flex; gap: 1rem; justify-content: space-between; }
     .heading { margin-bottom: 1.5rem; }
-    h1 { font-size: clamp(1.8rem, 4vw, 2.7rem); letter-spacing: -.035em; margin: 0; }
-    h2 { font-size: 1.2rem; margin: 0; }
-    .eyebrow { color: var(--accent); font-size: .75rem; font-weight: 750; letter-spacing: .1em; margin: 0 0 .5rem; text-transform: uppercase; }
+    h1 { font-size: var(--font-page-title); letter-spacing: -.035em; margin: 0; }
+    h2 { font-size: var(--font-section-title); margin: 0; }
     .summary, .panel p { color: var(--muted); line-height: 1.55; }
     .back-link, .text-link { color: var(--accent); font-weight: 650; }
-    .navigation { display: flex; gap: .5rem; margin: 1.25rem 0 1.5rem; overflow-x: auto; padding-bottom: .5rem; }
-    .navigation a { border: 1px solid var(--border); border-radius: 999px; color: var(--text); flex: 0 0 auto; padding: .55rem .8rem; text-decoration: none; }
-    .navigation a.active { background: var(--accent); border-color: var(--accent); color: white; }
-    .panel { background: var(--surface, white); border: 1px solid var(--border); border-radius: 1rem; margin: 1rem 0; padding: clamp(1rem, 2.5vw, 1.5rem); }
+    .panel { background: var(--surface, white); border: 1px solid var(--border); border-radius: 1rem; margin: 1rem 0; padding: var(--space-4); }
     .section-heading { margin-bottom: 1rem; }
     .form-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
     label { display: grid; font-size: .9rem; font-weight: 650; gap: .4rem; }
-    input, select, textarea { background: var(--surface, white); border: 1px solid var(--border); border-radius: .55rem; color: var(--text); font: inherit; min-height: 2.7rem; padding: .55rem .7rem; width: 100%; }
+    input, select, textarea { background: var(--surface, white); border: 1px solid var(--control-border); border-radius: var(--radius-md); color: var(--text-primary); font: inherit; min-height: var(--height-input); padding: .55rem .7rem; width: 100%; }
     input[type=checkbox] { min-height: auto; width: 1.1rem; }
     .check-field { align-items: center; display: flex; gap: .6rem; }
     .wide { grid-column: 1 / -1; }
     .actions, .import-controls { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; }
-    button { background: var(--accent); border: 1px solid var(--accent); border-radius: .55rem; color: white; cursor: pointer; font: inherit; font-weight: 650; min-height: 2.7rem; padding: .55rem 1rem; }
+    button { background: var(--copper-action); border: 1px solid var(--brand); border-radius: var(--radius-md); color: var(--text-inverse); cursor: pointer; font: inherit; font-weight: 650; min-height: var(--height-input); padding: .55rem 1rem; }
     button:disabled { cursor: wait; opacity: .65; }
-    button.secondary { background: transparent; color: var(--accent); }
+    button.secondary { background: var(--surface-glass); border-color: var(--border-medium); color: var(--text-heading); }
     .row-action { min-height: 2rem; padding: .35rem .65rem; }
     .context-button { justify-self: start; min-height: 2rem; padding: .3rem .55rem; }
     .search-field { margin: 0 0 1rem; max-width: 28rem; }
     .notice { border-radius: .6rem; padding: .85rem 1rem; }
-    .error { background: #fff1ed; color: #8a2d19; }
-    .success { background: #eef8f1; color: #245d36; }
+    .error { background: var(--danger-light); color: var(--danger); }
+    .success { background: var(--success-light); color: var(--success); }
     .table-scroll { overflow-x: auto; }
     table { border-collapse: collapse; min-width: 40rem; width: 100%; }
     th, td { border-bottom: 1px solid var(--border); padding: .75rem .6rem; text-align: left; }
     th { color: var(--muted); font-size: .78rem; text-transform: uppercase; }
     .empty { color: var(--muted); }
     .snapshot { background: var(--surface, white); max-height: 30rem; overflow: auto; white-space: pre-wrap; }
-    .errors { color: #8a2d19; max-height: 14rem; overflow: auto; }
+    .errors { color: var(--danger); max-height: 14rem; overflow: auto; }
     @media (max-width: 40rem) { .heading { align-items: start; flex-direction: column; } }
   `,
 })
 export class M03Page implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly api = inject(ApiClient);
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
-  readonly navigation = NAV;
+  protected readonly wideFields = wideFields;
+  protected relatedDestinations: typeof masterDestinations = [];
+  protected fieldGroups: { title: string; fields: MasterField[] }[] = [];
   screen = 'customers';
   config = CONFIGS['customers'];
   rows: Record<string, unknown>[] = [];
@@ -937,6 +1100,7 @@ export class M03Page implements OnInit {
   formOpen = true;
   error = '';
   success = '';
+  selectedSection = '';
   customer360: Customer360Response | null = null;
   customerChoices: Record<string, unknown>[] = [];
   importFile: File | null = null;
@@ -945,16 +1109,146 @@ export class M03Page implements OnInit {
     validRows: number;
     errorRows: { rowNumber: number; message: string }[];
     duplicateWarnings: unknown[];
+    productChanges?: { rowNumber: number; code: string; previousName: string; name: string;
+      previousQualityReference: string; qualityReference: string }[];
+    paymentTermChanges?: { rowNumber: number; previousName: string; name: string;
+      previousDueDays: number; dueDays: number }[];
   } | null = null;
   confirmedBatchId: string | null = null;
   duplicateHandling = 'skip';
+  editingProductsViaImport = false;
+  editingPaymentTermsViaImport = false;
+  importHistory: { batchId: string; status: string; createdAt: string; errorCount: number }[] | null = null;
+  setupWorkbookFile: File | null = null;
+  readonly workbookMasters = Object.entries(CONFIGS).filter(([, config]) => !!config.importType)
+    .map(([screen, config]) => ({ screen, title: config.title }));
+  setupWorkbookBusy = false;
+  setupWorkbookError = '';
+  setupWorkbookMessage = '';
+  setupWorkbookPreview: { batchId: string; errorRows: { sheet: string; rowNumber: number; message: string }[]; sheets: {
+    entityType: string; validRows: number; created: number; skipped: number; errorRows: number;
+  }[]; created?: number; skipped?: number } | null = null;
+  setupWorkbookResult: M03Page['setupWorkbookPreview'] = null;
+  setupWorkbookHistory: M03Page['importHistory'] = null;
+
+  setupWorkbookErrors(sheet: string) {
+    return this.setupWorkbookPreview?.errorRows.filter(error => error.sheet === sheet) ?? [];
+  }
+
+  selectSetupWorkbook(event: Event): void {
+    this.setSetupWorkbookFile((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+
+  dropSetupWorkbook(event: DragEvent): void {
+    event.preventDefault();
+    if (!this.setupWorkbookBusy) this.setSetupWorkbookFile(event.dataTransfer?.files[0] ?? null);
+  }
+
+  private setSetupWorkbookFile(file: File | null): void {
+    this.setupWorkbookFile = file;
+    this.setupWorkbookPreview = null;
+    this.setupWorkbookResult = null;
+    this.setupWorkbookError = '';
+    this.setupWorkbookMessage = '';
+  }
+
+  downloadSetupWorkbookErrors(): void {
+    const issues = this.setupWorkbookPreview?.errorRows ?? [];
+    const report = issues.map(issue => `${issue.sheet} · row ${issue.rowNumber} · ${issue.message}`).join('\n');
+    this.downloadImportFile(new Blob([report], { type: 'text/plain;charset=utf-8' }), 'onboarding-worksheet-errors.txt');
+  }
+
+  loadSetupWorkbookHistory(): void {
+    this.api.get<NonNullable<M03Page['setupWorkbookHistory']>>('/m03/imports/history/initial-setup').subscribe({
+      next: history => {
+        this.setupWorkbookHistory = history;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.setupWorkbookError = error?.error?.detail ?? 'Onboarding history could not be loaded.';
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  submitSetupWorkbook(confirm: boolean): void {
+    const file = this.setupWorkbookFile;
+    const preview = this.setupWorkbookPreview;
+    if (!file || this.setupWorkbookBusy || confirm && (!preview || preview.errorRows.length !== 0)) return;
+    this.setupWorkbookBusy = true;
+    this.setupWorkbookError = '';
+    this.setupWorkbookMessage = '';
+    this.setupWorkbookResult = null;
+    if (!confirm) this.setupWorkbookPreview = null;
+    const body = new FormData();
+    body.append('file', file);
+    const request = confirm
+      ? this.api.post<NonNullable<M03Page['setupWorkbookPreview']>, { duplicateHandling: string }>(
+        `/m03/imports/${preview!.batchId}/confirm`, { duplicateHandling: 'skip' })
+      : this.api.post<NonNullable<M03Page['setupWorkbookPreview']>, FormData>('/m03/imports/initial-setup/preview', body);
+    request
+      .subscribe({
+        next: result => {
+          this.setupWorkbookBusy = false;
+          if (confirm) {
+            this.setupWorkbookPreview = null;
+            this.setupWorkbookResult = result;
+            this.setupWorkbookMessage = `Setup complete. ${result.created} records created and ${result.skipped} existing matches skipped.`;
+            if (this.setupWorkbookHistory) this.loadSetupWorkbookHistory();
+            this.load();
+          } else {
+            this.setupWorkbookPreview = result;
+          }
+          this.changeDetector.markForCheck();
+        },
+        error: failure => {
+          this.setupWorkbookBusy = false;
+          this.setupWorkbookError = failure?.error?.detail ?? failure?.error?.title ?? 'The workbook could not be processed.';
+          this.changeDetector.markForCheck();
+        },
+      });
+  }
+
+  get productEditMode(): boolean {
+    return this.config.importType === 'products' && this.editingProductsViaImport;
+  }
+
+  get paymentTermEditMode(): boolean {
+    return this.config.importType === 'payment-terms' && this.editingPaymentTermsViaImport;
+  }
+
+  get versionBoundEditMode(): boolean {
+    return this.productEditMode || this.paymentTermEditMode;
+  }
+
+  get workbookEditCount(): number {
+    return (this.productEditMode ? this.importPreview?.productChanges : this.importPreview?.paymentTermChanges)?.length ?? 0;
+  }
+
+  private get workbookImportType(): string | undefined {
+    return this.productEditMode ? 'product-edits'
+      : this.paymentTermEditMode ? 'payment-term-edits' : this.config.importType;
+  }
+
+  get createOnlyImport(): boolean {
+    return ['payment-terms', 'units', 'unit-conversions', 'charge-types', 'contacts', 'plants',
+      'equipment', 'vehicles', 'drivers', 'transporters']
+      .includes(this.config.importType ?? '');
+  }
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => {
-      this.screen = params.get('screen') ?? 'customers';
+    this.route.data.subscribe(({ screen }) => {
+      this.screen = typeof screen === 'string' ? screen : 'customers';
       this.config = CONFIGS[this.screen] ?? CONFIGS['customers'];
       this.rows = [];
       this.searchText = '';
+      this.importFile = null;
+      this.importPreview = null;
+      this.importHistory = null;
+      this.confirmedBatchId = null;
+      this.editingProductsViaImport = false;
+      this.editingPaymentTermsViaImport = false;
+      this.duplicateHandling = 'skip';
       this.lookups = {};
       this.customer360 = null;
       this.customerChoices = [];
@@ -964,8 +1258,7 @@ export class M03Page implements OnInit {
       this.supplierBankAccounts = [];
       this.bankAudit = [];
       this.bankCapabilities = null;
-      this.bankFormOpen = false;
-      this.editingBankAccount = null;
+      this.cancelSupplierBankEdit();
       this.fleetEligibility = null;
       this.taxProducts = [];
       this.taxResolution = null;
@@ -973,6 +1266,15 @@ export class M03Page implements OnInit {
         productId: '', customerCategory: '', sellerGstin: '',
         buyerGstin: '', placeOfSupplyStateCode: '', asOf: '',
       };
+      const path = '/m03/' + this.screen;
+      this.relatedDestinations = masterDestinations.find(item => item.children?.some(child => child.path === path))?.children ?? [];
+      this.fieldGroups = this.screen === 'customers' || this.screen === 'suppliers'
+        ? [
+          { title: 'Company and billing address', fields: this.config.fields.filter(field => partyFieldKeys.has(field.key) && !complianceFields.has(field.key)) },
+          { title: 'Tax and registration', fields: this.config.fields.filter(field => complianceFields.has(field.key)) },
+          { title: 'Commercial terms and credit', fields: this.config.fields.filter(field => !partyFieldKeys.has(field.key) && !complianceFields.has(field.key)) },
+        ]
+        : [{ title: 'Record details', fields: this.config.fields }];
       this.formOpen = this.screen !== 'customer-360';
       if (this.screen !== 'customer-360') {
         this.load();
@@ -994,7 +1296,7 @@ export class M03Page implements OnInit {
   }
 
   private loadTaxProducts(): void {
-    this.api.get<Record<string, unknown>[]>('/m03/products').pipe(
+    this.api.get<Record<string, unknown>[]>('/m03/products?includeInactive=false').pipe(
       catchError((error: { error?: { detail?: string; title?: string } }) => {
         this.error = error.error?.detail ?? error.error?.title ?? 'Unable to load products for tax resolution.';
         return of([]);
@@ -1077,22 +1379,27 @@ export class M03Page implements OnInit {
   }
 
   onSupplierChanged(): void {
+    this.loading = false;
     this.supplierBankAccounts = [];
     this.bankAudit = [];
     this.cancelSupplierBankEdit();
+    if (this.selectedSupplierId) this.loadSupplierAccounts();
   }
 
   loadSupplierAccounts(): void {
     if (!this.selectedSupplierId) return;
     this.loading = true;
     this.error = '';
+    const supplier = this.selectedSupplierId;
     this.api.get<Record<string, unknown>[]>(
-      `/m03/parties/${encodeURIComponent(this.selectedSupplierId)}/bank-accounts`,
+      `/m03/parties/${encodeURIComponent(supplier)}/bank-accounts`,
     ).pipe(catchError((error: { error?: { detail?: string; title?: string } }) => {
       this.error = error.error?.detail ?? error.error?.title ?? 'Unable to load supplier bank accounts.';
       this.loading = false;
+      this.changeDetector.markForCheck();
       return of([]);
     })).subscribe((accounts) => {
+      if (supplier !== this.selectedSupplierId || this.screen !== 'supplier-bank-accounts') return;
       this.supplierBankAccounts = Array.isArray(accounts) ? accounts : [];
       this.loading = false;
       if (this.bankCapabilities?.canViewAudit) this.loadSupplierBankAudit();
@@ -1190,29 +1497,34 @@ export class M03Page implements OnInit {
     if (!id || !version) return;
     this.saving = true;
     this.error = '';
-    this.api.post<unknown, Record<string, never>>(
+    const supplier = this.selectedSupplierId;
+    this.api.post<void, Record<string, never>>(
       `/m03/party-bank-accounts/${encodeURIComponent(id)}/deactivate?version=${encodeURIComponent(version)}`, {},
-    ).pipe(catchError((error: { error?: { detail?: string; title?: string } }) => {
-      this.error = error.error?.detail ?? error.error?.title ?? 'Unable to deactivate the supplier bank account.';
-      this.saving = false;
-      return of(null);
-    })).subscribe((result) => {
-      if (result !== null) {
+    ).subscribe({
+      next: () => {
+        this.saving = false;
+        if (this.selectedSupplierId !== supplier) return;
         this.success = 'Supplier bank account deactivated.';
         this.loadSupplierAccounts();
-      }
-      this.saving = false;
+      },
+      error: err => {
+        this.saving = false;
+        this.error = err.error?.detail ?? 'Unable to deactivate the supplier bank account.';
+      },
     });
   }
 
   loadSupplierBankAudit(): void {
     if (!this.selectedSupplierId) return;
+    const supplier = this.selectedSupplierId;
     this.api.get<Record<string, unknown>[]>(
-      `/m03/parties/${encodeURIComponent(this.selectedSupplierId)}/bank-accounts/audit`,
+      `/m03/parties/${encodeURIComponent(supplier)}/bank-accounts/audit`,
     ).pipe(catchError((error: { error?: { detail?: string; title?: string } }) => {
       this.error = error.error?.detail ?? error.error?.title ?? 'Unable to load supplier bank-account audit history.';
       return of([]);
-    })).subscribe((events) => this.bankAudit = Array.isArray(events) ? events : []);
+    })).subscribe((events) => {
+      if (supplier === this.selectedSupplierId) this.bankAudit = Array.isArray(events) ? events : [];
+    });
   }
 
   contextOptions(fieldKey: string): { id: string; label: string }[] {
@@ -1286,9 +1598,15 @@ export class M03Page implements OnInit {
       });
     } else if (['price-lines', 'rmc-rate-cards', 'category-tax-overrides'].includes(this.screen)) {
       requests.push({
-        key: 'productId', endpoint: '/m03/products',
+        key: 'productId', endpoint: '/m03/products?includeInactive=false',
         label: row => `${row['code'] ?? ''} · ${row['name'] ?? ''}`, id: 'productId',
       });
+      if (this.screen === 'price-lines') {
+        requests.push({
+          key: 'priceListId', endpoint: '/m03/price-lists',
+          label: row => String(row['name'] ?? ''), id: 'priceListId',
+        });
+      }
     } else if (this.screen === 'equipment') {
       requests.push({
         key: 'ownerPartyId', endpoint: '/m03/parties?role=Supplier',
@@ -1303,11 +1621,16 @@ export class M03Page implements OnInit {
           id: String(row[request.id] ?? ''),
           label: `${request.label(row)} · ${String(row[request.id] ?? '')}`,
         })).filter(option => !!option.id);
+        this.changeDetector.markForCheck();
       });
     }
   }
 
   load(): void {
+    if (this.screen === 'price-lines') {
+      if (this.form['priceListId']) this.loadPriceLines();
+      return;
+    }
     this.loading = true;
     this.error = '';
     const endpoint = this.config.endpoint.startsWith('/m03/parties?') && this.searchText.trim()
@@ -1328,6 +1651,7 @@ export class M03Page implements OnInit {
         this.rows = Array.isArray(response) ? response as Record<string, unknown>[] : [];
       }
       this.loading = false;
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -1341,7 +1665,7 @@ export class M03Page implements OnInit {
   loadPriceLines(): void {
     const priceListId = String(this.form['priceListId'] ?? '').trim();
     if (!priceListId) {
-      this.error = 'Enter a price list ID before loading its rates.';
+      this.error = 'Select a price list before loading its rates.';
       return;
     }
     this.api.get<Record<string, unknown>[]>(`/m03/price-lists/${encodeURIComponent(priceListId)}/lines`).pipe(
@@ -1351,6 +1675,7 @@ export class M03Page implements OnInit {
       }),
     ).subscribe((rows) => {
       this.rows = Array.isArray(rows) ? rows : [];
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -1394,11 +1719,12 @@ export class M03Page implements OnInit {
     ).subscribe((result) => {
       if (!failed) {
         this.success = `${this.config.title} record saved.`;
-        this.form = {};
+        this.form = this.screen === 'price-lines' ? { priceListId: body['priceListId'] } : {};
         this.editingRow = null;
         this.load();
       }
       this.saving = false;
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -1413,6 +1739,8 @@ export class M03Page implements OnInit {
         return of(null);
       }),
     ).subscribe((result) => {
+      if (id !== String(this.form['partyId'] ?? '').trim() || this.screen !== 'customer-360') return;
+      this.selectedSection = Object.keys(result?.sections ?? {})[0] ?? '';
       this.customer360 = result;
       this.loading = false;
     });
@@ -1473,14 +1801,65 @@ export class M03Page implements OnInit {
 
   downloadTemplate(): void {
     if (!this.config.importType) return;
-    this.api.getBlob(`/m03/imports/templates/${this.config.importType}`).subscribe((blob) => {
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `${this.config.importType}-template.csv`;
-      anchor.click();
-      URL.revokeObjectURL(url);
+    this.downloadImportWorkbook(`/m03/imports/templates/${this.config.importType}?format=xlsx`,
+      `${this.config.importType}-template.xlsx`);
+  }
+
+  downloadProductEdits(): void {
+    const search = this.searchText.trim();
+    const query = search ? '?q=' + encodeURIComponent(search) : '';
+    this.downloadImportWorkbook('/m03/imports/products/edit-workbook' + query, 'product-edits.xlsx');
+  }
+
+  downloadPaymentTermEdits(): void {
+    const search = this.searchText.trim();
+    const query = search ? '?q=' + encodeURIComponent(search) : '';
+    this.downloadImportWorkbook('/m03/imports/payment-terms/edit-workbook' + query, 'payment-term-edits.xlsx');
+  }
+
+  downloadInitialSetup(): void {
+    this.downloadImportWorkbook('/m03/imports/initial-workbook', 'initial-master-setup.xlsx');
+  }
+
+  loadImportHistory(): void {
+    const type = this.workbookImportType;
+    if (!type) return;
+    this.api.get<NonNullable<M03Page['importHistory']>>(`/m03/imports/history/${type}`).subscribe({
+      next: history => {
+        if (type === this.workbookImportType) this.importHistory = history;
+        this.changeDetector.markForCheck();
+      },
+      error: error => {
+        this.error = error?.error?.detail ?? 'Import history could not be loaded.';
+        this.changeDetector.markForCheck();
+      },
     });
+  }
+
+  private downloadImportWorkbook(path: string, filename: string): void {
+    this.error = '';
+    this.api.getBlob(path).subscribe({
+      next: (blob) => this.downloadImportFile(blob, filename),
+      error: (error) => {
+        this.error = error?.error?.detail ?? 'The workbook could not be downloaded. Check your permissions and filters.';
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  downloadImportErrors(): void {
+    if (!this.importPreview?.errorRows.length) return;
+    const errors = this.importPreview.errorRows.map(row => `Row ${row.rowNumber}: ${row.message}`);
+    this.downloadImportFile(new Blob([errors.join('\n')], { type: 'text/plain;charset=utf-8' }), 'import-row-errors.txt');
+  }
+
+  private downloadImportFile(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   selectImport(event: Event): void {
@@ -1489,19 +1868,15 @@ export class M03Page implements OnInit {
   }
 
   previewImport(): void {
-    if (!this.importFile || !this.config.importType) return;
+    const type = this.workbookImportType;
+    if (!this.importFile || !type) return;
     this.error = '';
     this.success = '';
     this.saving = true;
     const formData = new FormData();
     formData.append('file', this.importFile);
-    this.http.post<{
-      batchId: string;
-      validRows: number;
-      errorRows: { rowNumber: number; message: string }[];
-      duplicateWarnings: unknown[];
-    }>(
-      `${this.baseUrl.replace(/\/$/, '')}/m03/imports/${this.config.importType}/preview`, formData,
+    this.http.post<NonNullable<M03Page['importPreview']>>(
+      `${this.baseUrl.replace(/\/$/, '')}/m03/imports/${type}/preview`, formData,
     ).pipe(catchError((error: { error?: { detail?: string; title?: string } }) => {
       this.error = error.error?.detail ?? error.error?.title ?? 'Unable to preview the import file.';
       this.saving = false;
@@ -1509,6 +1884,7 @@ export class M03Page implements OnInit {
     })).subscribe((preview) => {
       this.importPreview = preview;
       this.saving = false;
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -1518,7 +1894,8 @@ export class M03Page implements OnInit {
     this.error = '';
     this.api.post<unknown, { duplicateHandling: string }>(
       `/m03/imports/${this.importPreview.batchId}/confirm`,
-      { duplicateHandling: this.duplicateHandling },
+      { duplicateHandling: this.versionBoundEditMode ? 'edit'
+        : this.createOnlyImport ? 'skip' : this.duplicateHandling },
     ).pipe(catchError((error: { error?: { detail?: string; title?: string } }) => {
       this.error = error.error?.detail ?? error.error?.title ?? 'Unable to confirm the import batch.';
       this.saving = false;
@@ -1528,9 +1905,11 @@ export class M03Page implements OnInit {
         this.success = 'The valid import rows were applied. The batch can be undone for 24 hours if no conflicting edits occurred.';
         this.confirmedBatchId = this.importPreview?.batchId ?? null;
         this.importPreview = null;
+        if (this.importHistory) this.loadImportHistory();
         this.load();
       }
       this.saving = false;
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -1581,7 +1960,7 @@ export class M03Page implements OnInit {
         }
       } else body[field.key] = raw;
     }
-    if (this.screen === 'customers' || this.screen === 'suppliers') {
+    if (this.screen === 'customers' || this.screen === 'suppliers' || this.screen === 'transporters') {
       body['partyType'] = this.editingRow?.['partyType'] ?? 'Business';
       body['creditLimit'] ??= 0;
       body['creditDays'] ??= 0;
@@ -1590,7 +1969,7 @@ export class M03Page implements OnInit {
       body['isMsme'] ??= false;
       body['roles'] = this.editingRow
         ? (this.editingRow['roles'] as string[] ?? [])
-        : this.screen === 'customers' ? ['Customer'] : ['Supplier'];
+        : this.screen === 'transporters' ? ['Transporter'] : this.screen === 'customers' ? ['Customer'] : ['Supplier'];
       body['version'] = this.editingRow?.['version'] ?? 0;
     } else if (this.screen === 'sites') {
       body['status'] = 'Active';

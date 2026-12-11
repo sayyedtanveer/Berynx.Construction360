@@ -1,0 +1,152 @@
+<section class="licence-panel" aria-labelledby="tenant-detail-heading" [attr.aria-busy]="busy()">
+  <header class="licence-heading">
+    <span class="licence-icon"><app-icon name="shield" /></span>
+    <div>
+      <h2 id="tenant-detail-heading" tabindex="-1">{{ detail()['name'] }} licence</h2>
+      <p>{{ planName() }}</p>
+    </div>
+    <span class="status-chip licence-status" [attr.data-status]="detail()['status']">{{ detail()['status'] }}</span>
+    <button type="button" class="crystal-icon-button" aria-label="Close licence details" [disabled]="busy()" (click)="close.emit()">
+      <app-icon name="close" />
+    </button>
+  </header>
+  <dl class="licence-term">
+    <div><dt>Term starts</dt><dd>{{ (detail()['subscription']?.startsAt | date:'mediumDate':'+0530') ?? '—' }}</dd></div>
+    <div><dt>Term ends</dt><dd>{{ (detail()['subscription']?.endsAt | date:'mediumDate':'+0530') ?? '—' }}</dd></div>
+    @if (detail()['status'] === 'Grace' && detail()['subscription']?.graceEndsAt) {
+      <div><dt>Grace period ends</dt><dd>{{ detail()['subscription'].graceEndsAt | date:'mediumDate':'+0530' }}</dd></div>
+    }
+    @if (detail()['exportUntil']) {
+      <div><dt>Export access until</dt><dd>{{ detail()['exportUntil'] | date:'medium':'+0530' }} IST</dd></div>
+    }
+  </dl>
+
+  <nav class="crystal-tabs licence-tabs" aria-label="Tenant licence sections">
+    @for (view of licenceViews; track view.id) {
+      <button type="button" [attr.aria-pressed]="viewMode() === view.id" (click)="viewMode.set(view.id)">{{ view.label }}</button>
+    }
+  </nav>
+  @if (notice()) { <p class="licence-message" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="licence-message error" role="alert">{{ error() }}</p> }
+
+  @switch (viewMode()) {
+    @case ('overview') {
+      <div class="licence-overview">
+        <div class="licence-card licence-usage">
+          <h3>Usage and quotas</h3>
+          <dl class="licence-quotas">
+            @for (metric of usageRows(); track metric.label) {
+              <div class="licence-quota">
+                <dt [id]="'licence-quota-' + $index">{{ metric.label }}</dt>
+                <dd>
+                  @if (metric.used !== null) {
+                    <strong>{{ metric.storage ? storageSize(metric.used) : (metric.used | number) }}</strong>
+                  } @else { <strong>—</strong> }
+                  @if (metric.limit !== null) {
+                    <span>of {{ metric.storage ? storageSize(metric.limit) : (metric.limit | number) }}</span>
+                  }
+                </dd>
+                @if (metric.used !== null && metric.limit !== null && metric.limit > 0) {
+                  <dd>
+                    <meter [value]="metric.used > metric.limit ? metric.limit : metric.used" [max]="metric.limit"
+                      [class.over-quota]="metric.used > metric.limit"
+                      [attr.aria-labelledby]="'licence-quota-' + $index"></meter>
+                    @if (metric.used > metric.limit) { <small class="error">Above quota</small> }
+                  </dd>
+                }
+              </div>
+            } @empty { <div><dd>Usage data is unavailable.</dd></div> }
+          </dl>
+        </div>
+
+        @if (firstInvitation(); as invitation) {
+          <div class="licence-identity">
+          @if (invitation['activeAdministratorEmails']?.length) {
+            <div class="licence-card">
+              <h3>Active tenant administrators</h3>
+              <ul>
+                @for (email of invitation['activeAdministratorEmails']; track email) {
+                  <li class="licence-email">{{ email }}</li>
+                }
+              </ul>
+            </div>
+          }
+          <div class="licence-card">
+            <div class="licence-card-title">
+              <h3>First administrator invitation</h3>
+              @if (invitation['status']) { <span class="status-chip">{{ invitation['status'] }}</span> }
+            </div>
+            @if (invitation['email']) { <p class="licence-email">{{ invitation['email'] }}</p> }
+            @if (invitation['canResend'] || invitation['canCopy']) {
+              <div class="licence-actions">
+                @if (invitation['canResend']) {
+                  <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="invitationAction.emit('resend')">Resend invitation</button>
+                }
+                @if (invitation['canCopy']) {
+                  <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="invitationAction.emit('copy')">Copy activation link</button>
+                }
+              </div>
+            }
+          </div>
+          </div>
+        } @else {
+          <div class="licence-card">
+            <h3>First administrator invitation</h3>
+            <p>Invitation details are unavailable.</p>
+            <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="reload.emit()">Reload licence details</button>
+          </div>
+        }
+        @if (activationLink()) {
+          <div class="licence-card">
+            <label>Activation link<input readonly [value]="activationLink()" (focus)="$any($event.target).select()" /></label>
+          </div>
+        }
+
+        <div class="licence-card licence-access">
+          <h3>Module access</h3>
+          <div class="crystal-table-region" tabindex="0" role="region" aria-label="Module access">
+            <table>
+              <thead><tr><th scope="col">Module</th><th scope="col">Source</th><th scope="col">Access</th></tr></thead>
+              <tbody>
+                @for (entitlement of detail()['entitlements']; track entitlement['moduleCode']) {
+                  <tr>
+                    <th scope="row">{{ moduleName(entitlement['moduleCode']) }}</th>
+                    <td>{{ moduleSource(entitlement['source']) }}</td>
+                    <td><span class="status-chip licence-status" [attr.data-status]="entitlement['isEnabled'] ? 'Enabled' : 'Disabled'">
+                      {{ entitlement['isEnabled'] ? 'Enabled' : 'Disabled' }}</span></td>
+                  </tr>
+                } @empty { <tr><td colspan="3">No module access recorded.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    }
+    @case ('plan') {
+      <div class="licence-pane licence-card"><ng-container [ngTemplateOutlet]="planContent() ?? null" /></div>
+    }
+    @case ('lifecycle') {
+      <div class="licence-pane licence-card"><ng-container [ngTemplateOutlet]="lifecycleContent() ?? null" /></div>
+    }
+    @case ('history') {
+      <div class="licence-pane licence-card">
+        <h3>Licence change history</h3>
+        @if (tenantAudit(); as audit) {
+          <ol class="licence-history">
+          @for (event of audit; track event['eventId']) {
+            <li>
+              <div><strong>{{ event['action'] }}</strong>
+                @if (event['actorEmail']) { <span>{{ event['actorEmail'] }}</span> }</div>
+              <time [attr.datetime]="event['at']">{{ event['at'] | date:'medium':'+0530' }} IST</time>
+              @if (event['reason']) { <p>{{ event['reason'] }}</p> }
+            </li>
+          } @empty { <li>No licence changes recorded.</li> }
+          </ol>
+        } @else {
+          <p>Licence history is unavailable.</p>
+          <button class="crystal-secondary" type="button" [disabled]="busy()" (click)="reload.emit()">Reload licence details</button>
+        }
+      </div>
+    }
+  }
+</section>

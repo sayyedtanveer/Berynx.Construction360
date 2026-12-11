@@ -1,5 +1,113 @@
 # Phase 1 implementation checkpoint
 
+## Licensed Company Admin access
+
+Role configuration now uses the shared effective permission resolver and requires company-wide scope for delegated permissions in reusable roles. Assigning company-wide built-in Tenant Admin access requires a company-wide built-in Tenant Admin. The employee preview now respects alternate and additional screen grants like the sidebar. The permanent continuous-execution rule is in AGENTS.md. Stale local builds were stopped without stopping the serving API, and a fresh isolated Release retry is running. Restart and signed-in acceptance remain unverified.
+
+Supplier Sourcing and Supplier Comparison now have separate sidebar entries. The corresponding route guards and sidebar both require the independent screen permission and cost access. The deployed permission catalogue supports both entries. The isolated Release build is still awaiting a result; local API restart and signed-in licence and role scenarios are unverified.
+
+Owner-approved permission migration `20261211153000_P1ScreenPermissionCatalogue` committed on `berynx_construction_dev` after a private archive passed catalogue and full archive verification. Read-only verification confirmed four permission keys, 65 copied tenant role grants and 14 copied template grants. Existing business records were outside the migration. Release activation and signed-in access scenarios remain separate from deployment evidence.
+
+Continuation point: build the combined M01/M02 access changes and the dedicated M07 and M17 permission slices, review their catalogue migration before deployment, then restart the loopback API. Verify Company Admin visibility and employee route/API restrictions against the updated running build. The old API process was intentionally left running while the isolated Release build compiled. No licence or role mutations were made during this checkpoint.
+
+Aligned legacy tenant navigation with the API entitlement check. Legacy workspaces now retain their configured modules when an explicit entitlement row is added. Catalog-backed subscriptions continue to use effective enabled entitlement rows. The previous Roles and guard rerun passed 12 tests. The latest backend regression and live restart remain pending.
+
+Added a tenant-scoped effective-access preview from Users. It requires company-wide user-view access and reads the selected active employee through the shared resolution path. The Angular preview lists business module destinations and assigned scope types. It does not yet show every nested screen or individual branch assignment. The live API is still running from the older Release output; the newer isolated regression was pending at this checkpoint.
+
+The shared effective-grant query combines explicit assignments with catalogue business read grants for the protected company-wide Tenant Admin. It supplies the navigation context and HTTP authorization without mutating roles. The role editor explains automatic licensed views. Per-screen expansion, ordinary write-policy coverage, delegated access and signed-in licence lifecycle scenarios remain open. This increment requires no migration.
+
+## Master workbook and consolidated onboarding
+
+| Master scope | Implemented | Verification still due |
+| --- | --- | --- |
+| Units, conversions, payment terms and charge types | Existing templates and create imports are available in onboarding dependency order. | Signed-in persistent create and reference resolution. |
+| Customers, suppliers, sites, products, contacts and plants | Existing create imports participate in single-submit setup. Products retain their separate version-bound edit workbook. | Persisted workbook, product edit and transaction use. |
+| Transporters, equipment, vehicles and drivers | Shared imports reused for fleet. Hired vehicles resolve an authorized transporter role. Driver vehicle assignment resolves registration. | Persisted cross-sheet fleet relationships and use in dispatch. |
+| Supplier offers | Branch/cost-scoped template, export, preview and confirm controls. Two Angular sourcing tests passed. | Release API and signed-in XLSX create and update. |
+| Consolidated setup | Masters previews named sheets, renders row errors and confirms one audited batch. The backend stages checks in dependency order and commits in one transaction. Ten targeted Masters UI tests passed. | Release and actual PostgreSQL atomicity, dependency replay and audit evidence. |
+| Remaining pricing and controlled updates | Dedicated version-bound updates and authorized exports are still open for remaining applicable masters. | Implement and verify each supported master separately. |
+
+No schema deployment applies here. No new persistent UAT records have been verified for this checkpoint.
+
+## Supplier sourcing enhancement
+
+Signed-in Procurement Manager opened the live purchase orders and Supplier Sourcing workspace. The branch picker was disabled because it used the user-administration scopes route. The UI now uses an M07 branch lookup filtered by current procurement view and cost grants. Resume by starting the rebuilt API and verifying the picker in the signed-in browser before creating the three-offer dataset. No records were written in this UAT pass.
+
+Signed-in Chrome verified `client.uat@berynx.local` reached Local Client UAT. Procurement redirected to the dashboard with access denied. Read-only PostgreSQL confirmed M03 and M06 enabled, M07 and M12 disabled, and zero supplier offers in this tenant. Resume once the local Platform Admin session can enable the required test entitlements through the platform application. No application records were written in this check.
+
+The comparison now calculates expected contribution and margin for an authorized, exact source sales-order line, using its net selling value prorated to the requested quantity and the comparable landed cost. Other order costs are excluded and the UI labels this boundary. The latest API Release build uses isolated output to avoid the running API's assembly locks. Signed-in workflow and three persistent supplier offers remain acceptance items. Master Bulk Upload stays paused.
+
+Order 360 adds posted supplier invoice material variance versus the exact linked PO line's net-of-discount cost at the billed quantity. The historical estimate variance remains separate. No schema change applies. An attempt to bind the local signed-in browser timed out, so the three-offer and complete invoice journey have no new persisted evidence.
+
+Code-first continuation: sourced PO draft and approval snapshot now preserve quoted aggregate charge tax separately from material GST, alongside payment terms, delivery details and itemized charges. The PO detail displays the captured terms. Existing PO charge records support this representation without another migration. The previous focused Angular run passed five tests across supplier sourcing and Order 360. Latest isolated-output API Release compilation is the next verification checkpoint. Browser UAT is deferred until the code/UI/API/database wiring has been verified.
+
+Order 360 now reads committed PO charges excluding GST separately from committed material and posted actuals. Charges are counted once per eligible PO, regardless of the number of linked lines. Supplier sourcing displays branch-scoped confirmed workbook history. Signed-in E2E could not run because this chat's local browser control was unavailable. Continue with authenticated supplier workbook create/edit and PO-to-GRN-to-invoice acceptance. No schema change applies to these additions.
+
+The subsequent M03/M07-only continuation wired supplier discount, known fixed charges and consistent payment terms into the existing PO commercial fields. PO creation checks quoted tax against existing material tax and blocks automatic transfer when separate charge-level tax treatment is needed. Submission and release recheck selected offer version, site area, plant and conversion factor. Authorized PO detail exposes the captured offer and charges. The comparison now supports eight sort choices and eligible-only normalized rate and landed-cost highlights. The updated comparison component test passed. Backend regression, workbook flow, committed-versus-actual Order 360 integration and signed-in persisted acceptance remain separate continuation items.
+
+The development database now records `20261211152319_P1M07SupplierOffers` as its migration head. Read-only verification found one migration row and matched all 26 columns, seven validated constraints and seven indexes, with zero supplier-offer rows. A private PostgreSQL archive passed catalog and full archive verification. The subsequent deployment command returned psql exit code 3, and independent read-only inspection observed the expected deployed head and schema. The command that first applied the migration could not be established from the available output. Signed-in offer creation, comparison and PO integration remain to be verified. [SQL package](../../database/scripts/P1-M07/README.md#supplier-offers)
+
+The offer comparison and PO selection share conversion rules from active M03 unit conversions and use the selected site's recorded city or state for service-area checks. The PO activity freezes the source rate, conversion and commercial details. The comparison has a desktop table, mobile cards and branch-scoped posted purchase-rate history. Transfer of commercial details into posted charge and tax fields remains open.
+
+Supplier sourcing has a scoped offer catalogue, maintenance entry point, EF mapping and M07 comparison workspace. PO selection carries the agreed rate and offer version into the draft, captures an override reason if the rate changes and rechecks that version at approval submission and release. Landed-cost comparison requires explicit charge and tax inputs. Supplier offer Excel support and the authenticated persisted journey remain open.
+
+## Small-business foundation implementation · 11 December 2026
+
+| Area | Change | Remaining acceptance |
+| --- | --- | --- |
+| M03 / M05–M07 | Direct quotations and sales orders use the M03 master drawer. Purchase orders can create a supplier or add a product to a standalone draft. The originating form keeps its unsaved data and selects the created record. | Verify signed-in creation and saving with a permitted company account. Verify denied operations with a restricted account. Extend to remaining applicable transaction forms. |
+| M03 / M18 | Ten master types offer Excel templates with CSV compatibility. Contacts and Supplier Plants resolve tenant-scoped business references at preview and recheck them at confirmation. The initial setup workbook includes both sheets in dependency order. Company onboarding links to master setup for entitled users, and Masters previews and confirms one selected sheet at a time. Product editing remains version-bound. | Verify persisted linked records, consent, duplicate skips and undo. Extend export and import to remaining masters, then integrate single-submit dependency orchestration and history in the import centre. |
+| M01 / M04–M06 | New branches receive distinct built-in defaults. Enquiries, quotations and sales orders now use the same transactional allocator for their existing calendar-year series. Quotation issue commits the allocation with the record change. | Verify rollback and concurrency in PostgreSQL. Reconcile the other allocation paths and central settings before switching existing series. |
+| M02 / M14 | Expense entry describes the configured threshold and eligibility for independent approval. A missing policy or approver produces an actionable response and retains the expense draft. | Verify direct and above-threshold paths under scoped UAT users. Classify remaining optional and mandatory controls before changing other actions. |
+
+The previous seven-template milestone passed 277 backend unit tests, 56 API tests and 136 Angular tests. Its Angular production build and EF model check passed, and 32 isolated PostgreSQL cases skipped. The current milestone adds no EF model changes and requires no deployment SQL. See the finalization checkpoint for the current verification status.
+
+The approved standard and RMC business journeys, the single-admin permission matrix, and isolated PostgreSQL fixtures remain open. The read-only development database check and anonymous HTTP checks are recorded separately. [Requirements and evidence](../audits/PHASE-1-REQUIREMENT-COVERAGE.md#small-business-foundation-enhancement) · [Verification](../audits/PHASE-1-FINALIZATION-CHECKPOINT.md#small-business-foundation-verification--11-december-2026)
+
+Continue M03 with the existing transporter role and fleet masters. Extend the version-bound workbook to approved fields by master type and then complete coordinated setup submission. The common numbering work must preserve existing counters, and M02 policy work must preserve the recorded mandatory approval actions. Resume licence verification in Local Client UAT from the authenticated Platform Admin subscription panel. The approved M12, M13 and M16 gaps in the entry-gate section still require their own implementation and evidence.
+
+## Phase 2–5 assignment entry gate · 11 December 2026
+
+The owner authorized implementation of approved Phase 2–5 scope in dependency order and prioritized completing source, UI, API and database work before more UAT setup. The assignment retains the master BRD technical and business gates. The current execution remains on Phase 1 prerequisites. E2-01 implementation begins after the Phase 1 golden path, all module completion checks, NFR-10 performance test and the product-owner, pilot-customer and tenant-CA sign-offs are recorded. [BRD phase gates](../requirements/BRD_v2.2.md#126-phase-gates) · [Current closure evidence](../audits/PHASE-1-FINALIZATION-CHECKPOINT.md)
+
+| Prerequisite | Current evidence | Next executable step |
+| --- | --- | --- |
+| Named tenant UAT roles | Eight approved non-platform identities were provisioned in the existing Local Client UAT tenant. All eight successfully signed in through the Angular proxy and each was denied the platform tenant API. Sales enquiries, Sales Orders and Receipts returned 200 under the intended roles. | Use the existing authenticated platform licence workflow to enable the remaining 12 modules in this tenant, then run enabled and restricted transactions under the role matrix. |
+| Tally export, BR-M12-10 and golden path step 9 | Existing dated accounting voucher XML is exposed in Accounting Statements. Scope is unchanged. Export uses posted vouchers and invariant amount formatting. 133 Angular tests passed, including the new component test. | Verify authorized XML against signed-in posted vouchers. Ledger master export, name mapping, re-export control and an actual Tally import remain open. |
+| GST period lock, BR-M13-06 | Filed months reject new in-period M07 purchase, M10 sales and M11 note postings and M10 IRN/e-way changes. Existing exact voucher replays remain idempotent. Later credit/debit notes and signed purchase reversals use their approved posting period. No schema change. | Verify the isolated PostgreSQL scenario and dated outward GST reconciliation. Audited unlock and statutory export acceptance remain open. |
+| GST outward reconciliation, BR-M13-01/02/06 | The workspace, filing control and internal JSON use linked M12 voucher dates for invoice and note movements. Signed offsets stay in their own month. The UI shows component amounts and exact accounting links. Unmatched vouchers, credit notes without an invoice reference and invalid GSTINs block export and filing. This uses the current PostgreSQL mappings. | Verify populated month-to-month and ledger tax-component tie-outs in an authorized environment. Complete statutory portal format and additional validation with the tenant CA. |
+| GST invoice evidence, BR-M13-01/02/06 | Workspace and internal JSON share signed product HSN and charge SAC evidence. Filing snapshots retain the signed outward components. Note references are checked against the original invoice's posted M12 Sales voucher. | Confirm populated invoice products and charges against the output ledgers. Agree the registration-level filing boundary with the tenant CA. |
+| Goods received not billed, R-P03 and BR-M16-03 | Reports shows outstanding accepted quantity and frozen PO value as of the report date, with supplier, product, age, exact GRN links and an audited, scope-bound CSV. M07 purchase vouchers and their reversals determine the billed quantity. | Verify an authorized GRN, partial bill and later reversal as of successive dates, including restricted access and CSV audit. |
+| Authentication dependencies | Updated the affected Identity and cryptography packages to 10.0.16. NuGet restore and the transitive package audit passed. The installed ASP.NET Core and .NET shared runtimes remain on 10.0.15. | Patch the release host runtime and rerun startup/security checks before release. |
+| E2-01 dependency map | Existing M07 GRNs are the quantity source. The M07 purchase posting and M12 account mappings need a coordinated inventory valuation cutover. Approved direct-site receipts must have zero warehouse stock effect. | Close Phase 1 verification, then design warehouse/SKU mapping, once-only opening stock and stock-to-GL reconciliation under BR-E2-01-01–04. |
+
+The GST reconciliation release checks passed 265 backend unit tests, 56 database-independent API tests and 133 Angular tests. The 28 isolated PostgreSQL cases were skipped because the disposable target was unavailable. Angular production compilation passed with four existing stylesheet budget warnings. EF reported no model changes at the time. The database was at `20261210114615_P1DirectSupplierReceipt` during that check.
+
+The next Phase 1 code item in M13 is the statutory GSTR-1 export and completeness validation. Classification inputs and portal formats require a verified basis before they can drive filing. The implementation and verification baselines retain distinct denominators. The Phase 1 v2.2 audit has 334 story and rule IDs awaiting a complete disposition count. The approved v2.3 matrix records 8 of 17 criteria implemented and 0 of 17 fully release-verified. [Requirement coverage](../audits/PHASE-1-REQUIREMENT-COVERAGE.md#current-closure-baselines)
+
+The GST read-only database check confirmed `transaction_read_only=on`. The Angular proxy reached the development API health endpoint, and anonymous GST access returned 401. Signed-in, populated financial reconciliation remains pending.
+
+The GST Angular suite passed 133 tests. The R-P03 Reports component suite passed three tests, including criteria, exact GRN navigation and snapshot-bound CSV. The Angular production check passed with four existing stylesheet warnings. The combined run was still pending after the final report voucher and fingerprint checks. The prior 28 isolated PostgreSQL cases and the signed-in, populated cross-period checks remain pending. Neither change requires a migration or deployment SQL.
+
+## Active Phase Mode checkpoint · 10 December 2026
+
+The plain Crystal Glass workspace finish is implemented in the shared Angular shell and components. The production build and 132 frontend tests passed. Chrome verified 20 representative screen and viewport combinations against isolated HTTP fixtures. See the [before-and-after screen review](../audits/PHASE-1-CRYSTAL-GLASS-UI.md#plain-workspace-finish--10-december-2026) for screenshots, accessibility checks and the limits of this evidence.
+
+Phase 1 production-quality closure is active. The [finalization register](../audits/PHASE-1-FINALIZATION-CHECKPOINT.md#database-synchronization-and-current-closure) records the current release checks and [requirement coverage](../audits/PHASE-1-REQUIREMENT-COVERAGE.md#current-closure-baselines). Earlier entries below are historical.
+
+| Verification item | Current status |
+| --- | --- |
+| Approved application target | `127.0.0.1:5432/berynx_construction_dev`. Reuse the existing records, application configuration and authorized UAT identities. |
+| Database connectivity | Connected to `berynx_construction_dev` using the owner-configured local .NET User Secrets. Catalog checks ran in read-only transactions. |
+| Repository migration head | `20261210114615_P1DirectSupplierReceipt` |
+| Deployed migration head | `20261210114615_P1DirectSupplierReceipt`, after the owner-approved upgrade from `20261208083500_P1M11ApprovedWriteOffAndPermissions`. |
+| Schema synchronization and pending migrations | No repository migrations pending on the current development instance. Verified all three new history IDs, required columns, settlement and direct-receipt indexes, four validated direct-supply constraints, seven role templates and 31 permissions across those templates. The three original bootstrap migrations remain in deployed history. |
+| Application persistence | Angular `/login` returned 200, and Angular proxy `/health` reached the local API with 200. Four protected endpoints returned 401 anonymously on the real API and the proxied GST register also returned 401. After the owner's sign-in error, the missing Development JWT values were added to .NET User Secrets and the local API was restarted. Both health endpoints and the login page returned 200 after restart. Signed-in transaction and restart persistence still require an authorized UAT session. |
+| Isolated integration tests | `BERYNX_TEST_POSTGRES` is unset in this session. Its destructive fixtures stay pending until an existing authorized disposable target is configured. |
+| Backup, execution and approval | Owner approved the exact supplier invoice, supplier settlement and direct supplier receipt SQL. Verified a 560,150-byte private PostgreSQL archive outside Git using its catalogue, complete archive read and SHA-256 before deployment. All three deployment scripts and their companion verification scripts passed. |
+
+Next, sign in through the local UI using an authorized UAT account. Run the standard and approved direct-supply journeys, then reconcile the persisted source records and ledger movements. Confirm named role scopes, refresh, sign-out/sign-in and API restart. [UAT steps](../audits/PHASE-1-FINALIZATION-CHECKPOINT.md#owner-phase-1-uat-runbook)
+
 Updated during the current implementation session.
 
 ## Workspace and safety
@@ -155,3 +263,28 @@ No migration was generated because this pass changes no EF model. Existing M10�
 - **Not verified:** authorized TestServer handler execution; PostgreSQL atomicity, serialization/concurrency, filtered index/FK behavior, tenant isolation, reversal-to-source totals and re-invoice after cancellation. These require a disposable PostgreSQL `_test` database, which is not installed/configured here.
 
 **Next exact implementation step:** finish M10 invoice charge/billing-mode policy and TCS threshold calculation without inventing tax policy; first identify existing customer billing-mode and CA-configured tenant tax settings. Then implement the M11 receipt unallocation prerequisite and M10 IRN portal-cancellation acknowledgement boundary. Do not describe this cancellation slice as database-complete.
+
+## Financial completion checkpoint — M10–M12, 2026-11-28
+
+**Status: PARTIAL; source workflows, EF migration, manual SQL, unit tests and Angular UI/contract tests added; PostgreSQL persistence and authorized handler execution remain PENDING.**
+
+- **Requirement IDs completed (source + domain/UI tests):**
+  - **M10:** BR-M10-02 (billing mode & override), BR-M10-03 / US-M10-02 (trip waiting/part-load charges + additional SAC-mapped charge lines with waiver/override reasons), BR-M10-04 (place-of-supply override with audit reason), BR-M10-06 / US-M10-07 / US-M10-09 (IRN recording + portal IRN cancellation within configurable window unblocking posted invoice cancellation), BR-M10-14 / BR-M10-15 / US-M10-13 (tenant-configurable TCS Sec. 206C(1H) threshold, customer applicability/exemption, override audit, M12 `TcsPayable` posting).
+  - **M11:** BR-M11-09 (receipt cancellation / unallocation with M12 voucher reversal), BR-M11-03 / US-M11-03 (cheque/PDC Deposit → Clear → Bounce lifecycle with optional bounce-charge debit note), BR-M11-12 / US-M11-13 (advance refund via M12 Payment voucher), BR-M11-05 / BR-M11-06 / US-M11-05 / US-M11-06 (Credit Notes & Debit Notes with GST split, M12 posting/reversal, and `OpenInvoices` adjustment), US-M11-10 (customer statement reconciliation endpoint & UI).
+  - **M12:** BR-M12-03 (voucher detail + authorized manual voucher reversal), US-M12-04 (General Ledger book with opening/running/closing balances), BR-M12-07 / US-M12-05 (Profit & Loss and Balance Sheet statements from posted `M12VoucherLine`s), BR-M12-04 / US-M12-06 (period unlock with reason & audit).
+- **Existing functionality reused:** `IM12PostingEngine` (`M12PostingEngine.cs`) for all M10/M11/M12 postings and reversals; `M03ChargeType` for charge SAC/GST defaults; `PostedReceiptAllocationQuery` for invoice outstanding; `Setup` onboarding JSON for tenant TCS/e-invoice settings and `M09` number counter for `CreditNote`/`DebitNote` series.
+- **Production files changed:** `backend/src/Berynx.Domain/Onboarding/Setup.cs`, `backend/src/Berynx.Domain/Masters/M03Entities.cs`, `backend/src/Berynx.Domain/Invoicing/M10Entities.cs` & `M10Rules.cs`, `backend/src/Berynx.Application/Invoicing/M10Contracts.cs`, `backend/src/Berynx.Api/Invoicing/M10Endpoints.cs`, `backend/src/Berynx.Domain/Receivables/M11Entities.cs` & `M11Rules.cs`, `backend/src/Berynx.Application/Receivables/M11Contracts.cs`, `backend/src/Berynx.Api/Receivables/M11Endpoints.cs`, `backend/src/Berynx.Application/Accounting/M12Contracts.cs`, `backend/src/Berynx.Api/Accounting/M12Endpoints.cs`, `backend/src/Berynx.Infrastructure/Persistence/BerynxDbContext.cs`, `frontend/src/app/features/invoicing/m10.page.ts`, `frontend/src/app/features/receivables/m11.page.ts`, `frontend/src/app/features/accounting/m12.page.ts`.
+- **Persistence & SQL:** Generated additive migration `20261128141226_P1M10M11FinancialCompletion`. Idempotent deploy SQL: `database/scripts/P1-M10/09-m10-m11-financial-completion.sql`; guarded rollback SQL: `database/scripts/P1-M10/10-m10-m11-financial-completion-rollback.sql`. EF `has-pending-model-changes` reports no pending changes. Migration remains unapplied; no SQL was executed.
+- **Tests executed:**
+  - `dotnet build backend/Berynx.Construction360.slnx --configuration Release --no-restore --disable-build-servers -m:1`: **PASS (0 warnings, 0 errors)**.
+  - `dotnet test backend/tests/Berynx.UnitTests/Berynx.UnitTests.csproj --configuration Release --no-build --disable-build-servers`: **183 passed, 0 failed, 0 skipped**.
+  - `npm.cmd run build` (from `frontend/`): **PASS** (existing component stylesheet-budget warnings only).
+  - `npm.cmd test` (from `frontend/`): **27 test files, 87 passed, 0 failed, 0 skipped**.
+  - `git diff --check`: **PASS**.
+  - Coverage collection: frontend `@vitest/coverage-v8` is not installed in `node_modules`; backend coverage was not re-collected in this pass. PostgreSQL integration tests remain **PENDING** (`BERYNX_TEST_POSTGRES` unset).
+- **Remaining blockers:**
+  - M10: Pro-forma invoices (BR-M10-12), Bulk invoice run (US-M10-06), E-invoice/E-way JSON export.
+  - M11: Bank reconciliation workspace (BR-M11-11), Write-off approval (BR-M11-08), Retention receivable (BR-M11-13), Advance GST on receipt (BR-M11-14).
+  - M12: Year-end close wizard (BR-M12-08), Tally XML export (BR-M12-10).
+  - M18 secure evidence provider & disposable PostgreSQL `_test` database for end-to-end persistence/concurrency verification.
+- **Next exact implementation task:** Run `Berynx.IntegrationTests` against an authorized disposable `_test` PostgreSQL database to verify M10/M11/M12 transactions and constraints, then implement M10 Pro-forma/Bulk invoice run or M11 Bank reconciliation / M12 Tally XML export as prioritized.

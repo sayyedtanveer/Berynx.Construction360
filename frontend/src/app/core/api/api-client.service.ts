@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient, HttpEvent, HttpHeaders, HttpRequest } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpEvent, HttpHeaders, HttpRequest } from '@angular/common/http';
 import { API_BASE_URL } from './api-base-url.token';
 import { Observable } from 'rxjs';
 
@@ -8,8 +8,8 @@ export class ApiClient {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
 
-  get<TResponse>(path: string): Observable<TResponse> {
-    return this.http.get<TResponse>(this.endpoint(path));
+  get<TResponse>(path: string, context?: HttpContext): Observable<TResponse> {
+    return this.http.get<TResponse>(this.endpoint(path), { context });
   }
 
   post<TResponse, TRequest>(path: string, body: TRequest): Observable<TResponse> {
@@ -33,8 +33,8 @@ export class ApiClient {
     });
     return this.http.request<TResponse>(request);
   }
-  getBlob(path: string): Observable<Blob> {
-    return this.http.get(this.endpoint(path), { responseType: 'blob' });
+  getBlob(path: string, context?: HttpContext): Observable<Blob> {
+    return this.http.get(this.endpoint(path), { responseType: 'blob', context });
   }
 
   getText(path: string): Observable<string> {

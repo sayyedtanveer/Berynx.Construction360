@@ -1,0 +1,22 @@
+{
+  "fixtureApi": true,
+  "browser": "Chrome/158.0.8127.108",
+  "bundle": "main-5IOTQPDG.js",
+  "observations": [
+    {
+      "width": 1440,
+      "height": 900,
+      "scopedStatementOpeningClosingAndAgeing": true,
+      "bookedGstExportAndInvoiceSource": true,
+      "reportAgeingAndPinnedExport": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "scopedStatementOpeningClosingAndAgeing": true,
+      "bookedGstExportAndInvoiceSource": true,
+      "reportAgeingAndPinnedExport": true
+    }
+  ],
+  "issues": []
+}

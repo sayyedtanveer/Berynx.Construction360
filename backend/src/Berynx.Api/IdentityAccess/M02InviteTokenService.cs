@@ -29,6 +29,14 @@ public sealed class M02InviteTokenService
         if (!Uri.TryCreate(returnUrl, UriKind.Absolute, out var uri) ||
             uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("Invitation return URL must be configured as HTTPS.");
+        return BuildUrl(uri, ticket, email);
+    }
+
+    internal string CreateLocalUrl(M02InvitationTicket ticket, string email) =>
+        BuildUrl(new Uri("http://127.0.0.1:4200/login"), ticket, email);
+
+    private string BuildUrl(Uri uri, M02InvitationTicket ticket, string email)
+    {
         var token = _protector.Protect(JsonSerializer.Serialize(ticket), Lifetime);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
         query["inviteToken"] = token;

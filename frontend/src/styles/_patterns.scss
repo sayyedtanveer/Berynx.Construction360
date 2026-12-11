@@ -1,0 +1,218 @@
+@use 'breakpoints' as bp;
+
+.crystal-surface {
+  background: var(--surface);
+  background: var(--surface-glass);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-surface-shadow);
+}
+
+:where(a, button).crystal-surface {
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+@media (hover: hover) {
+  :where(a, button:not(:disabled)).crystal-surface:hover {
+    border-color: var(--border-medium);
+    box-shadow: var(--glass-hover-shadow);
+  }
+}
+
+.crystal-brand {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--space-10);
+  block-size: var(--space-10);
+  flex: none;
+  color: var(--sidebar-bg);
+  background: var(--copper-tile);
+  border: 1px solid var(--primary-copper-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--button-reflection), var(--shadow-md);
+}
+
+:where(.primary, .btn-primary, .crystal-button, button[type='submit'], .secondary, .crystal-secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--height-button);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  text-align: center;
+}
+
+:where(.primary, .btn-primary, .crystal-button, button[type='submit']) {
+  color: var(--text-inverse);
+  background: var(--copper-action);
+  border-color: var(--primary-copper-hover);
+  box-shadow: var(--button-reflection), var(--shadow-sm);
+}
+
+:where(.primary, .btn-primary, .crystal-button, button[type='submit']):hover:not(:disabled) {
+  color: var(--text-inverse);
+  background: var(--copper-action-hover);
+}
+
+a:is(.primary, .btn-primary, .crystal-button),
+a:is(.primary, .btn-primary, .crystal-button):hover {
+  color: var(--text-inverse);
+  text-decoration: none;
+}
+
+:where(.secondary, .crystal-secondary) {
+  color: var(--text-heading);
+  background-color: var(--surface);
+  background-image: var(--surface-glass);
+  border-color: var(--border-medium);
+  box-shadow: var(--surface-reflection);
+}
+
+:where(.secondary, .crystal-secondary):hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  background-image: var(--glass-hover);
+}
+.danger {
+  min-block-size: var(--height-button);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  background: var(--danger-light);
+  color: var(--danger);
+}
+
+.chip, .status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--surface-disabled);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.chip:is([data-status='Accepted'], [data-status='Completed'], [data-status='Posted'], [data-status='Won']) {
+  background: var(--success-light);
+  color: var(--success);
+}
+
+.chip:is([data-status='Approved'], [data-status='Sent']) { background: var(--info-light); color: var(--info); }
+.chip:is([data-status='Pending approval'], [data-status='Unverified']) { background: var(--warning-light); color: var(--warning); }
+.chip:is([data-status='Rejected'], [data-status='Expired'], [data-status='Cancelled'], [data-status='Lost']) {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+:where(button, .crystal-button, .crystal-secondary):active:not(:disabled) {
+  box-shadow: var(--glass-pressed-shadow);
+}
+
+.crystal-icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--height-button-sm);
+  min-block-size: var(--height-button-sm);
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+}
+
+.crystal-icon-button:hover:not(:disabled),
+.crystal-icon-button[aria-expanded='true'] {
+  background: var(--surface-hover);
+  border-color: var(--border-default);
+}
+
+.crystal-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.crystal-tabs > :is(a, button) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--height-button);
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  color: var(--text-secondary);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.crystal-tabs > :is(a, button):not(:disabled):hover { color: var(--brand); background: var(--glass-hover); }
+.crystal-tabs > :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true'], .active) {
+  color: var(--brand);
+  background: var(--surface-accent);
+  border-bottom: 2px solid var(--brand);
+  font-weight: var(--font-weight-semibold);
+}
+
+.crystal-table-region {
+  max-inline-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--surface-reflection);
+}
+
+// Older route drawers use the same material as native workroom dialogs.
+.app-content :is(aside.drawer, dialog.drawer) {
+  background-image: var(--glass-opaque);
+  box-shadow: var(--surface-reflection), var(--shadow-xl);
+}
+
+:where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-light);
+  text-align: start;
+}
+
+:where(thead) { background: var(--surface-hover); }
+:where(tbody tr) { height: var(--height-table-row); }
+:where(tbody tr:hover) { background: var(--surface-hover); }
+:where(tbody tr[aria-selected='true']) { background: var(--surface-accent); }
+:where(tbody tr:last-child td) { border-bottom-color: transparent; }
+:is(th, td).numeric { text-align: end; font-variant-numeric: tabular-nums; }
+
+:where(input[type='file'])::file-selector-button {
+  margin-inline-end: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--surface-hover);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+@media (pointer: coarse), (max-width: bp.$compact) {
+  .crystal-icon-button,
+  :where(.primary, .btn-primary, .crystal-button, button[type='submit'], .secondary, .crystal-secondary) {
+    min-block-size: var(--height-touch);
+  }
+  .crystal-icon-button { min-inline-size: var(--height-touch); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --transition-fast: 0s; --transition-base: 0s; --transition-slow: 0s; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}

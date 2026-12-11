@@ -1,5 +1,8 @@
 using Berynx.Api.Errors;
 using Berynx.Api.Onboarding;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using NUnit.Framework;
 
 namespace Berynx.UnitTests.IdentityAccess;
@@ -13,6 +16,21 @@ public sealed class ApiExceptionHandlerTests
         Assert.That(
             ApiExceptionHandler.StatusCodeFor(new TenantApiQuotaExceededException(), false, true),
             Is.EqualTo(429));
+    }
+
+    [Test]
+    public void MalformedRequestUsesBadRequestStatusEvenWhenRoutingFails() =>
+        Assert.That(ApiExceptionHandler.StatusCodeFor(new BadHttpRequestException("Invalid query parameter."), false, true),
+            Is.EqualTo(400));
+
+    [TestCase(PostgresErrorCodes.SerializationFailure)]
+    [TestCase(PostgresErrorCodes.DeadlockDetected)]
+    public void ConcurrentTransactionAbortUsesConflictStatusWithOrWithoutEfWrapper(string state)
+    {
+        var databaseError = new PostgresException("Fixture write conflict.", "ERROR", "ERROR", state);
+        Assert.That(ApiExceptionHandler.StatusCodeFor(databaseError, false, true), Is.EqualTo(409));
+        Assert.That(ApiExceptionHandler.StatusCodeFor(new DbUpdateException("Fixture update failed.", databaseError), false, true),
+            Is.EqualTo(409));
     }
 
     [TestCase(false, false, 401)]

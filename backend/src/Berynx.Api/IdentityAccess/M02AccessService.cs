@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Berynx.Api.IdentityAccess;
 
-public sealed class M02AccessService : IM02Access
+public sealed class M02AccessService : IM02Access, ITenantModuleAccess
 {
     private readonly BerynxDbContext? db;
     private readonly IHttpContextAccessor? http;
@@ -57,6 +57,24 @@ public sealed class M02AccessService : IM02Access
             throw new UnauthorizedAccessException("This action is not permitted.");
     }
 
+    public async Task Require(string moduleCode, string permissionCode, CancellationToken cancellationToken = default)
+    {
+        if (authorization is not null)
+        {
+            await authorization.Require(moduleCode, permissionCode, cancellationToken);
+            return;
+        }
+        await Require(permissionCode, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<(string ScopeType, Guid? ScopeId)>> Scopes(
+        Guid userId, string permissionCode, CancellationToken cancellationToken = default)
+    {
+        if (authorization is not null)
+            return await authorization.Scopes(userId, permissionCode, cancellationToken);
+        return [("All", null)];
+    }
+
     public async Task<bool> HasPermission(Guid userId, string permissionCode,
         CancellationToken cancellationToken = default)
     {
@@ -96,6 +114,22 @@ public sealed class M02AccessService : IM02Access
             "Own" => ownerId == userId,
             _ => false
         });
+    }
+
+    public async Task<bool> CanAccess(string moduleCode, Guid userId, string permissionCode,
+        Guid? branchId, Guid? plantId, Guid? ownerId, CancellationToken cancellationToken = default,
+        bool write = true)
+    {
+        if (authorization is not null)
+            return await authorization.CanAccess(moduleCode, userId, permissionCode,
+                branchId, plantId, ownerId, cancellationToken, write: write);
+        return await CanAccess(userId, permissionCode, branchId, plantId, ownerId, cancellationToken);
+    }
+
+    public async Task RequireModule(string moduleCode, bool write = false, CancellationToken cancellationToken = default)
+    {
+        if (authorization is not null)
+            await authorization.RequireModule(moduleCode, write, cancellationToken: cancellationToken);
     }
 
 }

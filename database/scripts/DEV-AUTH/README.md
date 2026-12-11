@@ -34,7 +34,22 @@ When `ConnectionStrings__DefaultConnection` is not present, the tool prompts for
 
 ### Test Forgot Password without email
 
-For local Forgot Password UI testing, start the API with `ASPNETCORE_ENVIRONMENT=Development` and `BERYNX_ENABLE_LOCAL_PASSWORD_RESET=1`, then access it only through loopback (`localhost`, `127.0.0.1`, or `::1`). Only confirmed `@berynx.local` accounts qualify. The API returns a one-time reset URL to the local browser and the UI displays **Open local development reset form**; the URL is not logged or emailed. Its default return URL is `http://localhost:4200/m02/login`. An override must remain loopback on port 4200 at `/m02/login`. Leave the flag unset outside local testing; the normal Forgot Password flow continues to require configured email delivery.
+For local Forgot Password UI testing, start the API with `ASPNETCORE_ENVIRONMENT=Development` and `BERYNX_ENABLE_LOCAL_PASSWORD_RESET=1`, then access it only through loopback (`localhost`, `127.0.0.1`, or `::1`). Only confirmed `@berynx.local` accounts qualify. In the sign-in screen, choose **Forgot your password?**, enter the account email and select **Send Reset Instructions**. The UI displays **Development: Open reset form** when the one-time link is available. The URL stays in the local browser. The default return URL is `http://localhost:4200/login`. An override must remain loopback on port 4200 at `/login`. Normal Forgot Password uses configured email delivery.
+
+For ongoing owner-local UAT, the same flag can be stored in the API project's private .NET User Secrets while both the API and Angular listeners are bound to loopback. Process and launch-profile environment settings take precedence. Newly invited users complete their invitation first and become eligible for local recovery once their `@berynx.local` email is confirmed.
+
+### Local Client UAT module testing
+
+Use the [role and module guide](../../../docs/audits/PHASE-1-FINALIZATION-CHECKPOINT.md#local-uat-accounts-and-access-checks) for the eight owner-local fixture accounts and two existing administrator logins. The generated fixture credentials are encrypted for the current Windows user in `%LOCALAPPDATA%\BerynxConstruction360\phase1-uat-logins.clixml`. To retrieve a fixture password for immediate paste into the local sign-in page, run the following in your own PowerShell terminal. The password goes to the Windows clipboard without printing to the terminal.
+
+```powershell
+$uatLogins = Import-Clixml -LiteralPath (Join-Path $env:LOCALAPPDATA 'BerynxConstruction360\phase1-uat-logins.clixml')
+$account = Read-Host 'UAT account email'
+$fixture = $uatLogins | Where-Object UserName -eq $account | Select-Object -First 1
+if ($fixture) { Set-Clipboard -Value $fixture.GetNetworkCredential().Password }
+```
+
+Use the current passwords for the existing Platform Admin and Tenant Admin. The guarded [module enablement tool](../../../backend/tools/Berynx.DevAuthProvisioner/Enable-WorkspaceUatModules.ps1) prompts privately for the existing Platform Admin password and uses the normal subscription API for Local Client UAT.
 
 ### Reset one fixture password directly without email
 

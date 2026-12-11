@@ -74,3 +74,29 @@ The shared Angular transport is `ApiClient` (`frontend/src/app/core/api/api-clie
 - Manual order and duplicate-script warning: `database/scripts/PHASE-1-DEPLOYMENT-ORDER.md`.
 
 The database owner must reconcile any previously executed scripts, confirm the exact migration history, and manually authorize all SQL execution. No deployment or UAT readiness is claimed.
+
+## Current integration updates · 10 December 2026
+
+| Screen | Contract and access | Evidence boundary |
+| --- | --- | --- |
+| Platform tenants and licence | `/setup/platform` uses `/api/v1/platform/tenants/{id}` for authoritative state and independent `audit` / `first-invitation` reads. The existing subscription assignment and lifecycle endpoints remain authoritative for writes. | Supplemental read failures have explicit local recovery and leave valid plan state available. Platform/tenant persistent acceptance pending. |
+| Procurement → Supplier payables | `/m07/procurement` uses `GET /api/v1/m07/payables`. PO view and cost grants both apply within M07 licence scope. Voucher tenant, branch, source, purchase type and reversal are validated. Due and MSME filters operate on authorized posted bills. | Current worklist reads the already-recorded bill paid amount. Supplier payments, advances, TDS rules and statement remain baseline work. |
+| GST workspace → Supplier bill postings | `/m13/gst` uses `GET /api/v1/m13/workspace` with scoped M12 voucher dates and immutable M07 matched line tax. | The report displays original and signed reversal evidence and preserves pending statutory reconciliation. Confirm populated balances and filed-period behavior in UAT. |
+
+The three increments reuse current schema. If the existing invoice migration is absent, follow the [M07 manual deployment order](../../database/scripts/P1-M07/README.md).
+
+### Settlement follow-up
+
+| Entry point | Contracts and authority | Scope |
+| --- | --- | --- |
+| Procurement → Supplier payments | `/api/v1/m07/supplier-payments`, `/options`, `/preview`, `/{id}/apply-advance`, `/{id}/reverse`. M07 entitlement, supplier payment action and cost scope, purchase-order read scope for allocations, and M12 entitlement for write actions. | M07 retains the payment, allocations and workflow audit. M12 posts the original and offsetting voucher. The original bill balance is restored on reversal. |
+| Procurement → Supplier statement | `GET /api/v1/m07/supplier-statements`, `/options`, `/export.csv`. Requires overlapping whole-branch purchase view, supplier payment view and cost scopes under M07. | Existing M12 vouchers and M07 allocation data back period figures and current ageing. No schema change. |
+| Sales Orders → Order 360 → Accounting voucher | `/m12/accounting/vouchers/:voucherId` calls `GET /api/v1/m12/vouchers/{voucherId}`. The linked route uses M12 voucher view. The API rechecks tenant and branch. | Existing voucher drawer renders the original or reversal link and uses the actual voucher identifier. Other remaining source links are in the differentiator register. |
+| Sales Orders → Order 360 → Goods receipt and dispute activity | `/m07/procurement/goods-receipts/:goodsReceiptId` calls the existing exact receipt GET. `/m19/quality/disputes/:disputeId` calls the existing exact dispute history GET. Both routes require their respective source grants. | The receipt screen shows its recorded status and references alongside a source PO link when allowed. Dispute activity reads the selected record’s history. Full current-state dispute detail remains open. |
+| Sales Orders → Order 360 → Requester approval, delivery schedule, receipt and note | `GET /api/v1/m02/approvals/{id}/request` uses requester identity and approval scope. Schedule selection reuses `GET /api/v1/m06/orders/{id}`. `GET /api/v1/m11/receipts/{id}` and `/notes/{id}` use the receipt-view branch scope. | Exact scope is enforced by each source. The M02 response contains request status and timing. M11 excludes internal bank and retry data. |
+| Receivables → Customer statement | `GET /api/v1/m11/customer-statement-options` and `/customers/{customerId}/statement`. Both use the read permission and branch scope. | Opening, movements and balances derive from verified source vouchers. The current ageing date is explicit. |
+| GST → Booked purchase-tax CSV and Reports → Receivable ageing | `GET /api/v1/m13/purchase-tax/export.csv` uses overlapping GST view/export scopes. `GET /api/v1/m16/reports/R-A01` and its CSV require overlapping M16, M11 and M10 scopes. | M13 includes signed booked purchase-tax evidence. M16 uses existing receipt and invoice balances and records an export audit. |
+| Procurement → Withholding rules | `GET` and `POST /api/v1/m07/settings/supplier-withholding`. Tenant-wide supplier withholding accountant permission. | Effective, nonoverlapping category records carry an accountant authorization reference. Snapshot and gross/net/withholding amounts stay on the payment. |
+| GST → Unpaid purchase tax review | Existing `/api/v1/m13/workspace`, with an independent current as-of date and tenant/branch GST read scope. | Uses existing booked tax eligibility and open bill balance. Flags review beyond 180 days without posting an adjustment. |
+
+The settlement increment uses [migration and permissions deployment](../../database/scripts/P1-M07/08-supplier-settlement-deploy.sql) and [read-only verification](../../database/scripts/P1-M07/09-supplier-settlement-verification.sql). The authorized application was scoped to the separate PostgreSQL rehearsal database on loopback, with the original development history preserved.

@@ -1,8 +1,10 @@
 using System.Data;
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Berynx.Application.Accounting;
 using Berynx.Application.Tenancy;
 using Berynx.Domain.Accounting;
+using Berynx.Domain.Gst;
 using Berynx.Domain.Onboarding;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,9 +56,10 @@ public sealed class M12PostingEngine(BerynxDbContext db) : IM12PostingEngine
             return new M12PostedVoucher(existing.VoucherId, existing.Number, existing.TotalDebit, existing.TotalCredit);
         }
 
+        M12Voucher? original = null;
         if (command.ReversalOfVoucherId is { } reversalOfVoucherId)
         {
-            var original = await db.Set<M12Voucher>().AsNoTracking()
+            original = await db.Set<M12Voucher>().AsNoTracking()
                 .SingleOrDefaultAsync(x => x.VoucherId == reversalOfVoucherId &&
                                            x.Status == "Posted" && x.ReversalOfVoucherId == null,
                     cancellationToken)
@@ -98,6 +101,18 @@ public sealed class M12PostingEngine(BerynxDbContext db) : IM12PostingEngine
         if (periodLocked)
             throw new InvalidOperationException("Posting is blocked because the financial period is locked.");
 
+        if (IsGstSource(command.SourceModule, command.VoucherType) ||
+            original is not null && IsGstSource(original.SourceModule, original.VoucherType))
+        {
+            if (await FiledGstPeriods(db, command.TenantId, command.VoucherDate).AnyAsync(cancellationToken))
+                throw new ValidationException("The GST month for this posting is filed. Use an authorized correction in an open month.");
+
+            // Keep filed sales invoices on the approved correction path through a separate note in an open month.
+            if (original is { SourceModule: "M10", VoucherType: "Sales" } &&
+                await FiledGstPeriods(db, command.TenantId, original.VoucherDate).AnyAsync(cancellationToken))
+                throw new ValidationException("This sales invoice belongs to a filed GST month. Use an authorized credit or debit note in an open month.");
+        }
+
         var ledgers = setup.Ledgers ?? [];
         foreach (var line in command.Lines)
         {
@@ -114,17 +129,23 @@ public sealed class M12PostingEngine(BerynxDbContext db) : IM12PostingEngine
 
         var voucherId = Guid.NewGuid();
         var year = command.VoucherDate.Year;
-        var sequence = await db.Database.SqlQuery<long>($"""
-            INSERT INTO m12_voucher_number_counter
-                ("TenantId","BranchId","VoucherType","CalendarYear","NextNumber")
-            VALUES ({command.TenantId},{command.BranchId},{command.VoucherType},{year},2)
-            ON CONFLICT ("TenantId","BranchId","VoucherType","CalendarYear")
-            DO UPDATE SET "NextNumber" = m12_voucher_number_counter."NextNumber" + 1
-            RETURNING "NextNumber" - 1 AS "Value"
-            """).SingleAsync(cancellationToken);
         var prefix = command.VoucherType == "Journal" ? "JV" :
             command.VoucherType == "Contra" ? "CV" :
             command.VoucherType == "Expense" ? "EX" : "SV";
+        var counterType = prefix == "SV" ? "SV" : command.VoucherType;
+        var sequence = (await db.Database.SqlQuery<long>($"""
+            INSERT INTO m12_voucher_number_counter
+                ("TenantId","BranchId","VoucherType","CalendarYear","NextNumber")
+            SELECT {command.TenantId}, {command.BranchId}, {counterType}, {year},
+                   COALESCE(MAX("NextNumber"), 1) + 1
+            FROM m12_voucher_number_counter
+            WHERE "TenantId" = {command.TenantId} AND "BranchId" = {command.BranchId}
+              AND "CalendarYear" = {year} AND ("VoucherType" = {counterType}
+                  OR ({counterType} = 'SV' AND "VoucherType" NOT IN ('Journal','Contra','Expense')))
+            ON CONFLICT ("TenantId","BranchId","VoucherType","CalendarYear")
+            DO UPDATE SET "NextNumber" = m12_voucher_number_counter."NextNumber" + 1
+            RETURNING "NextNumber" - 1 AS "Value"
+            """).ToListAsync(cancellationToken)).Single();
         var voucher = new M12Voucher
         {
             TenantId = command.TenantId,
@@ -181,4 +202,11 @@ public sealed class M12PostingEngine(BerynxDbContext db) : IM12PostingEngine
             await transaction.CommitAsync(cancellationToken);
         return new M12PostedVoucher(voucherId, voucher.Number, debit, credit);
     }
+
+    internal static bool IsGstSource(string sourceModule, string voucherType) =>
+        (sourceModule, voucherType) is ("M07", "Purchase") or ("M10", "Sales") or ("M11", "CreditNote" or "DebitNote");
+
+    internal static IQueryable<M13GstPeriod> FiledGstPeriods(BerynxDbContext db, Guid tenantId, DateOnly voucherDate) =>
+        db.Set<M13GstPeriod>().AsNoTracking().Where(x => x.TenantId == tenantId && x.Status == "Filed" &&
+            x.PeriodStart <= voucherDate && x.PeriodEnd >= voucherDate);
 }

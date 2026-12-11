@@ -68,4 +68,31 @@ describe('M03CreateInContextDrawerComponent', () => {
     expect(fixture.componentInstance.error).toBe('Permission denied.');
     expect(fixture.componentInstance.open).toBe(true);
   });
+
+  it('lets the server generate a code when a product is created in context', async () => {
+    const product = { productId: 'product-new', name: 'Product', code: 'PRD-2026-000001' };
+    const api = { post: vi.fn(() => of(product)) };
+    await TestBed.configureTestingModule({
+      imports: [M03CreateInContextDrawerComponent],
+      providers: [{ provide: ApiClient, useValue: api }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(M03CreateInContextDrawerComponent);
+    fixture.componentInstance.resource = 'product';
+    fixture.componentInstance.open = true;
+    fixture.componentInstance.values = {
+      name: 'Product', category: 'Other', hsnCode: '6810', baseUnitCode: 'EA', categoryAttributesJson: '{}',
+    };
+    const created = vi.fn();
+    fixture.componentInstance.created.subscribe(created);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const codeField = fixture.nativeElement.querySelector('input[name="code"]') as HTMLInputElement;
+    expect(codeField.required).toBe(false);
+    fixture.componentInstance.save();
+
+    expect(api.post).toHaveBeenCalledWith('/m03/products', expect.not.objectContaining({ code: expect.anything() }));
+    expect(created).toHaveBeenCalledWith(product);
+  });
 });

@@ -1,0 +1,230 @@
+{
+  "results": [
+    {
+      "dimensions": {
+        "width": 1440,
+        "scroll": 1440,
+        "checkboxes": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "compact": false,
+        "labels": [
+          "Delivery challans",
+          "Dispatch & delivery",
+          "Sales invoices",
+          "Workspace-wide permissions"
+        ]
+      },
+      "pages": [
+        "/setup/company",
+        "/setup/locations",
+        "/setup/platform",
+        "/m08/dispatch",
+        "/m09/challans"
+      ],
+      "directEntries": [
+        {
+          "path": "/setup/company",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/locations",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/platform",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m08/dispatch",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m09/challans",
+          "heading": true,
+          "element": "H1"
+        }
+      ]
+    },
+    {
+      "dimensions": {
+        "width": 1024,
+        "scroll": 1016,
+        "checkboxes": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "compact": false,
+        "labels": [
+          "Delivery challans",
+          "Dispatch & delivery",
+          "Sales invoices",
+          "Workspace-wide permissions"
+        ]
+      },
+      "pages": [
+        "/setup/company",
+        "/setup/locations",
+        "/setup/platform",
+        "/m08/dispatch",
+        "/m09/challans"
+      ],
+      "directEntries": [
+        {
+          "path": "/setup/company",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/locations",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/platform",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m08/dispatch",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m09/challans",
+          "heading": true,
+          "element": "H1"
+        }
+      ]
+    },
+    {
+      "dimensions": {
+        "width": 390,
+        "scroll": 382,
+        "checkboxes": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "compact": true,
+        "labels": [
+          "Delivery challans",
+          "Dispatch & delivery",
+          "Sales invoices",
+          "Workspace-wide permissions"
+        ]
+      },
+      "pages": [
+        "/setup/company",
+        "/setup/locations",
+        "/setup/platform",
+        "/m08/dispatch",
+        "/m09/challans"
+      ],
+      "directEntries": [
+        {
+          "path": "/setup/company",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/locations",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/platform",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m08/dispatch",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m09/challans",
+          "heading": true,
+          "element": "H1"
+        }
+      ]
+    },
+    {
+      "dimensions": {
+        "width": 320,
+        "scroll": 320,
+        "checkboxes": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "compact": true,
+        "labels": [
+          "Delivery challans",
+          "Dispatch & delivery",
+          "Sales invoices",
+          "Workspace-wide permissions"
+        ]
+      },
+      "pages": [
+        "/setup/company",
+        "/setup/locations",
+        "/setup/platform",
+        "/m08/dispatch",
+        "/m09/challans"
+      ],
+      "directEntries": [
+        {
+          "path": "/setup/company",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/locations",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/setup/platform",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m08/dispatch",
+          "heading": true,
+          "element": "H1"
+        },
+        {
+          "path": "/m09/challans",
+          "heading": true,
+          "element": "H1"
+        }
+      ]
+    }
+  ],
+  "issues": [],
+  "unitConversions": true
+}

@@ -1,0 +1,100 @@
+<dialog appModal class="statement-drawer" aria-labelledby="supplier-statement-heading"
+  (cancel)="close.emit()" (dismiss)="close.emit()">
+  <header>
+    <div>
+      <h2 id="supplier-statement-heading">Supplier statement</h2>
+      <p>Verified procurement postings for one supplier and branch.</p>
+    </div>
+    <button class="crystal-icon-button" type="button" aria-label="Close supplier statement" (click)="close.emit()">
+      <app-icon name="close" />
+    </button>
+  </header>
+  <form class="statement-form" (ngSubmit)="generate()">
+    <label>Branch
+      <select name="branch" [(ngModel)]="branchId" (ngModelChange)="loadOptions()"
+        [disabled]="loadingOptions() || loading() || exporting()" required>
+        <option value="">Choose a branch</option>
+        @for (branch of options().branches; track branch.id) { <option [value]="branch.id">{{ branch.name }}</option> }
+      </select>
+    </label>
+    <label>Supplier
+      <select name="supplier" [(ngModel)]="supplierId" (ngModelChange)="invalidate()"
+        [disabled]="!options().suppliers.length || loadingOptions() || loading() || exporting()" required>
+        <option value="">Choose a supplier</option>
+        @for (supplier of options().suppliers; track supplier.id) { <option [value]="supplier.id">{{ supplier.name }}</option> }
+      </select>
+    </label>
+    <label>From <input type="date" name="from" [(ngModel)]="from" (ngModelChange)="invalidate()"
+      [max]="to || today" [disabled]="loading() || exporting()" required></label>
+    <label>To <input type="date" name="to" [(ngModel)]="to" (ngModelChange)="invalidate()"
+      [min]="from" [max]="today" [disabled]="loading() || exporting()" required></label>
+    <button type="submit" class="crystal-button"
+      [disabled]="!supplierId || loadingOptions() || loading() || exporting()">View statement</button>
+  </form>
+  @if (loadingOptions()) { <p role="status">Loading statement choices…</p> }
+  @else if (optionError()) {
+    <p role="alert" class="error">{{ optionError() }}</p>
+    <button type="button" class="crystal-secondary" (click)="loadOptions()">Retry choices</button>
+  } @else if (!options().branches.length) {
+    <p>Branch-wide access to purchases, supplier payments and costs is needed to view its statement.</p>
+  } @else if (branchId && !options().suppliers.length) {
+    <p>No suppliers with verified postings were found in this branch.</p>
+  }
+  @if (loading()) { <p role="status">Loading supplier statement…</p> }
+  @if (error()) { <p role="alert" class="error">{{ error() }}</p> }
+  @if (notice()) { <p role="status">{{ notice() }}</p> }
+  @if (result(); as statement) {
+    <section aria-label="Statement balances" class="statement-section">
+      <div class="statement-export">
+        <h3>{{ statement.supplier }} · {{ statement.branch }}</h3>
+        <button type="button" class="crystal-secondary" [disabled]="loading() || exporting()" (click)="export()">
+          {{ exporting() ? 'Downloading…' : 'Download CSV' }}
+        </button>
+      </div>
+      <dl class="statement-summary">
+        <div><dt>Opening balance</dt><dd>{{ statement.opening | currency:'INR' }}</dd></div>
+        <div><dt>Period credit</dt><dd>{{ statement.credit | currency:'INR' }}</dd></div>
+        <div><dt>Period debit</dt><dd>{{ statement.debit | currency:'INR' }}</dd></div>
+        <div><dt>Closing balance</dt><dd>{{ statement.closing | currency:'INR' }}</dd></div>
+      </dl>
+      @if (statement.entries.length) {
+        <div class="crystal-table-region" role="region" tabindex="0" aria-label="Supplier statement movements">
+          <table role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col">Voucher</th><th scope="col">Date</th><th scope="col">Movement</th>
+              <th scope="col" class="amount">Debit</th><th scope="col" class="amount">Credit</th></tr></thead>
+            <tbody role="rowgroup">
+              @for (entry of statement.entries; track entry.lineId) {
+                <tr role="row"><th scope="row" role="rowheader">{{ entry.number }}<small>{{ entry.reference }}</small></th>
+                  <td role="cell">{{ entry.date | date:'mediumDate' }}</td><td role="cell">{{ entry.kind }}</td>
+                  <td role="cell" class="amount"><span class="mobile-label" aria-hidden="true">Debit</span>{{ entry.debit | currency:'INR' }}</td>
+                  <td role="cell" class="amount"><span class="mobile-label" aria-hidden="true">Credit</span>{{ entry.credit | currency:'INR' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (statement.total > statement.pageSize) {
+          <nav aria-label="Supplier statement pages">
+            <button class="crystal-secondary" type="button" [disabled]="loading() || exporting() || statement.page === 1"
+              (click)="load(statement.page - 1)">Previous</button>
+            <span>Page {{ statement.page }} · {{ statement.total }} movements</span>
+            <button class="crystal-secondary" type="button"
+              [disabled]="loading() || exporting() || statement.page * statement.pageSize >= statement.total"
+              (click)="load(statement.page + 1)">Next</button>
+          </nav>
+        }
+      } @else { <p>There are no movements in the selected period.</p> }
+    </section>
+    <section aria-label="Current bill ageing" class="statement-section">
+      <h3>Open bill ageing</h3>
+      <p class="statement-hint">As of {{ statement.ageing.asOf | date:'mediumDate' }}. Unallocated advances and later activity can make this total differ from the statement closing balance.</p>
+      <dl class="statement-summary">
+        <div><dt>Due today or later</dt><dd>{{ statement.ageing.current | currency:'INR' }}</dd></div>
+        <div><dt>1–30 days overdue</dt><dd>{{ statement.ageing.pastDue30 | currency:'INR' }}</dd></div>
+        <div><dt>31–60 days overdue</dt><dd>{{ statement.ageing.pastDue60 | currency:'INR' }}</dd></div>
+        <div><dt>61–90 days overdue</dt><dd>{{ statement.ageing.pastDue90 | currency:'INR' }}</dd></div>
+        <div><dt>Over 90 days overdue</dt><dd>{{ statement.ageing.pastDueOver90 | currency:'INR' }}</dd></div>
+        <div><dt>Open bill total</dt><dd>{{ statement.ageing.total | currency:'INR' }}</dd></div>
+      </dl>
+    </section>
+  }
+</dialog>

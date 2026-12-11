@@ -1,0 +1,44 @@
+{
+  "fixtureApi": true,
+  "browser": "Chrome/158.0.8127.108",
+  "observations": [
+    {
+      "width": 1440,
+      "height": 900,
+      "branchScopedOptions": true,
+      "retry": true,
+      "staleErrorAfterRetry": false,
+      "noDuplicateRead": true,
+      "openingClosingAndAgeing": true,
+      "keyboardTable": true,
+      "mobileDebitAndCreditLabels": false,
+      "movementAmountsFitTheirRows": true,
+      "movementsFitWithoutHorizontalScroll": true,
+      "pagedReversal": true,
+      "export409AndExactDownload": true,
+      "alternateBranchEmpty": true,
+      "escapeRestoredFocus": true,
+      "noHorizontalOverflow": true
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "branchScopedOptions": true,
+      "retry": true,
+      "staleErrorAfterRetry": false,
+      "noDuplicateRead": true,
+      "openingClosingAndAgeing": true,
+      "keyboardTable": true,
+      "mobileDebitAndCreditLabels": true,
+      "movementAmountsFitTheirRows": true,
+      "movementsFitWithoutHorizontalScroll": true,
+      "pagedReversal": true,
+      "export409AndExactDownload": true,
+      "alternateBranchEmpty": true,
+      "escapeRestoredFocus": true,
+      "noHorizontalOverflow": true
+    }
+  ],
+  "supplierPaymentGrantRequiredForStatementAction": true,
+  "issues": []
+}

@@ -59,7 +59,7 @@ describe('LoginPage', () => {
     expect(page.querySelector('#email')).not.toBeNull();
     expect(page.querySelector('#password')).not.toBeNull();
     expect(page.textContent).toContain('Forgot your password?');
-    expect(page.textContent).toContain('Activate account / Have an invitation?');
+    expect(page.textContent).toContain('Activate an invitation');
     expect(page.textContent).toContain('Contact your Berynx platform administrator');
     expect(page.querySelector('app-sidebar')).toBeNull();
     expect(http.match(() => true)).toHaveLength(0);

@@ -32,9 +32,9 @@ interface QualityEvent { eventId: string; actorUserId: string; eventType: string
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <main class="quality-page">
+    <main class="quality-page workroom">
       <header class="page-header">
-        <div><p class="eyebrow">M19 · Quality management</p><h1>Quality & disputes</h1>
+        <div><h1>Quality & disputes</h1>
           <p class="intro">Track material samples from completed deliveries, review test results against approved criteria, and resolve linked disputes.</p></div>
         <button class="secondary" type="button" (click)="reload()" [disabled]="loading">Refresh</button>
       </header>
@@ -48,10 +48,10 @@ interface QualityEvent { eventId: string; actorUserId: string; eventType: string
         <article><span>Open disputes</span><strong>{{ r.openDisputes }}</strong></article>
         <article><span>Pass rate</span><strong>{{ r.passPercent === null ? '—' : (r.passPercent + '%') }}</strong></article>
       </section>
-      <nav class="tabs" aria-label="Quality workspaces">
-        <button type="button" [class.active]="tab === 'samples'" (click)="selectTab('samples')">Samples & tests</button>
-        <button type="button" [class.active]="tab === 'criteria'" (click)="selectTab('criteria')">Acceptance criteria</button>
-        <button type="button" [class.active]="tab === 'disputes'" (click)="selectTab('disputes')">Disputes</button>
+      <nav class="tabs crystal-tabs" aria-label="Quality workspaces">
+        <button type="button" [attr.aria-pressed]="tab === 'samples'" (click)="selectTab('samples')">Samples & tests</button>
+        <button type="button" [attr.aria-pressed]="tab === 'criteria'" (click)="selectTab('criteria')">Acceptance criteria</button>
+        <button type="button" [attr.aria-pressed]="tab === 'disputes'" (click)="selectTab('disputes')">Disputes</button>
       </nav>
       <section *ngIf="tab === 'samples'" class="panel">
         <h2>Register a sample</h2>
@@ -102,7 +102,7 @@ interface QualityEvent { eventId: string; actorUserId: string; eventType: string
           <button class="primary" type="submit" [disabled]="loading">Add criteria</button>
         </form>
         <div class="empty" *ngIf="criteria.length === 0">No criteria are configured yet. Samples without criteria remain explicitly review-required.</div>
-        <div class="table-wrap"><table *ngIf="criteria.length"><thead><tr><th>Material / grade</th><th>Age</th><th>Limit</th><th>Standard</th><th>Effective</th></tr></thead><tbody>
+        <div class="table-wrap crystal-table-region" tabindex="0" role="region" aria-label="Results table"><table *ngIf="criteria.length"><thead><tr><th scope="col">Material / grade</th><th scope="col">Age</th><th scope="col">Limit</th><th scope="col">Standard</th><th scope="col">Effective</th></tr></thead><tbody>
           <tr *ngFor="let row of criteria"><td>{{ row.materialType }} · {{ row.grade }}</td><td>{{ row.testAgeDays }}d</td><td>{{ row.minimumStrengthMpa }} MPa</td><td>{{ row.standardReference }}</td><td>{{ row.effectiveFrom }}</td></tr>
         </tbody></table></div>
       </section>
@@ -134,7 +134,51 @@ interface QualityEvent { eventId: string; actorUserId: string; eventType: string
     </main>
   `,
   styles: [`
-    :host{display:block;color:var(--color-text-primary,#28231f)}.quality-page{max-width:1440px;margin:0 auto;padding:24px}.page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:24px}h1,h2,h3,p{margin-top:0}.page-header h1{margin-bottom:8px;font-size:30px}.intro,.hint{color:var(--color-text-secondary,#6d625a);max-width:850px}.eyebrow{display:block;color:#9a633f;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.08em;margin-bottom:6px}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}.summary article,.panel,.sample-card,.dispute-card{background:#fff;border:1px solid #e5ded7;border-radius:10px}.summary article{padding:16px;display:grid;gap:8px}.summary span,.test-info span,small{color:#766c63;font-size:13px}.summary strong{font-size:22px;color:#523b2d}.tabs{display:flex;gap:8px;border-bottom:1px solid #ddd;margin-bottom:18px;overflow:auto}.tabs button{white-space:nowrap;border:0;background:none;padding:12px 16px;color:#665d56}.tabs button.active{color:#72472f;border-bottom:3px solid #a36b46;font-weight:700}.panel{padding:22px;margin-bottom:24px}.panel h2{margin-bottom:8px}.sample-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:14px 0 22px}.sample-form label,.result-form label,.dispute-actions label{display:grid;gap:6px;font-size:13px;font-weight:600}.sample-form input,.sample-form select,.sample-form textarea,.result-form input,.dispute-actions input{width:100%;padding:10px;border:1px solid #cfc5bc;border-radius:6px;background:white;color:inherit;box-sizing:border-box}.sample-form textarea{min-height:78px}.wide{grid-column:1/-1}.primary,.secondary{border-radius:6px;padding:10px 16px;font-weight:700;cursor:pointer}.primary{background:#805437;color:white;border:1px solid #805437}.secondary{background:white;color:#68432e;border:1px solid #a98d78}.primary:disabled,.secondary:disabled{opacity:.55;cursor:not-allowed}.sample-card,.dispute-card{padding:18px;margin:14px 0}.sample-heading{display:flex;justify-content:space-between;gap:16px}.sample-heading h3,.dispute-card h3{margin-bottom:4px}.sample-heading p,.dispute-card p{color:#71675e;font-size:13px}.badge{display:inline-flex;align-self:flex-start;border-radius:20px;padding:5px 10px;background:#e4f2e9;color:#275a38;font-size:12px;font-weight:700}.badge.review{background:#fff1d8;color:#76501e}.test-row{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,2fr);gap:16px;border-top:1px solid #eee7e1;padding:15px 0}.test-info{display:grid;gap:5px;align-content:start}.warning,.error{color:#9b382b}.result-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}.notice{background:#edf6ef;border-left:4px solid #4a8058;padding:12px}.error{background:#fff0ed;padding:12px}.empty{padding:20px;background:#faf8f6;color:#70665e;border-radius:6px}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #eee}th{color:#6c5140}.dispute-card{display:flex;justify-content:space-between;gap:20px}.dispute-actions,.dispute-evidence{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.dispute-evidence{margin-top:12px}.timeline{display:grid;gap:3px;border-left:2px solid #a36b46;padding:6px 10px}.timeline span{font-size:12px;color:#766c63}.dispute-actions label{min-width:210px}.dispute-actions input{min-width:220px}@media(max-width:760px){.quality-page{padding:16px}.page-header,.dispute-card{flex-direction:column}.test-row{grid-template-columns:1fr}.result-form{grid-template-columns:1fr}.sample-form{grid-template-columns:1fr}}
+    :host{display:block;color:var(--color-text-primary,#28231f)}
+    .page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-5);margin-bottom:var(--space-6)}
+    .page-header h1{margin-bottom:var(--space-2)}
+    .intro,.hint{color:var(--color-text-secondary,#6d625a);max-width:850px}
+    .eyebrow{display:block;color:var(--brand);text-transform:uppercase;font-size:var(--font-size-xs);font-weight:700;letter-spacing:.08em;margin-bottom:var(--space-2)}
+    .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--space-3);margin:var(--space-5) 0}
+    .summary article,.sample-card,.dispute-card{background:var(--surface-raised);border:1px solid var(--border-default);border-radius:var(--radius-lg)}
+    .summary article{padding:var(--space-4);display:grid;gap:var(--space-2)}
+    .summary span,.test-info span,small{color:var(--text-secondary);font-size:var(--font-size-sm)}
+    .summary strong{font-size:22px;color:var(--text-primary)}
+    .panel{padding:var(--space-6);margin-bottom:var(--space-6)}
+    .panel h2{margin-bottom:var(--space-2)}
+    .sample-form,.result-form{display:grid;gap:var(--space-3)}
+    .sample-form{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));padding:var(--space-3) 0 var(--space-6)}
+    :is(.sample-form,.result-form,.dispute-actions) label{display:grid;gap:var(--space-2);font-size:var(--font-size-sm);font-weight:600}
+    .sample-form :is(input,select,textarea),:is(.result-form,.dispute-actions) input{width:100%;padding:var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-md);background:var(--surface-raised);color:inherit}
+    .sample-form textarea{min-height:78px}
+    .wide{grid-column:1/-1}
+    .primary,.secondary{padding:var(--space-3) var(--space-4);font-weight:700;cursor:pointer}
+    .primary{background:var(--copper-action);color:var(--text-inverse);border:1px solid var(--brand)}
+    .secondary{background:var(--surface-raised);color:var(--text-primary);border:1px solid var(--border-default)}
+    .primary:disabled,.secondary:disabled{opacity:.55;cursor:not-allowed}
+    .sample-card,.dispute-card{padding:var(--space-4);margin:var(--space-3) 0}
+    .sample-heading{display:flex;justify-content:space-between;gap:var(--space-4)}
+    .sample-heading h3,.dispute-card h3{margin-bottom:var(--space-1)}
+    .sample-heading p,.dispute-card p{color:var(--text-primary);font-size:var(--font-size-sm)}
+    .badge{display:inline-flex;align-self:flex-start;border-radius:var(--radius-md);padding:5px var(--space-3);background:var(--surface-hover);color:var(--text-primary);font-size:var(--font-size-xs);font-weight:700}
+    .test-row{display:grid;grid-template-columns:minmax(200px,1fr) minmax(280px,2fr);gap:var(--space-4);border-top:1px solid var(--border-default);padding:var(--space-4) 0}
+    .test-info{display:grid;gap:5px;align-content:start}
+    .warning,.error{color:var(--danger)}
+    .result-form{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end}
+    .notice{background:var(--info-light);border-left:4px solid var(--border-default);padding:var(--space-3)}
+    .error{background:var(--danger-light);padding:var(--space-3)}
+    .empty{padding:var(--space-5);background:var(--surface-hover);color:var(--text-secondary);border-radius:var(--radius-md)}
+    th,td{text-align:left;padding:var(--space-3);border-bottom:1px solid var(--border-default)}
+    th{color:var(--text-secondary)}
+    .dispute-card{display:flex;justify-content:space-between;gap:var(--space-5)}
+    .dispute-actions,.dispute-evidence{display:flex;gap:var(--space-2);align-items:end;flex-wrap:wrap}
+    .dispute-evidence{margin-top:var(--space-3)}
+    .timeline{display:grid;gap:3px;border-left:2px solid var(--border-default);padding:var(--space-2) var(--space-3)}
+    .timeline span{font-size:var(--font-size-xs);color:var(--text-primary)}
+    .dispute-actions label{min-width:210px}
+    .dispute-actions input{min-width:min(100%, 8rem)}
+    @media(max-width:760px){.page-header,.dispute-card{flex-direction:column}
+    .test-row,.result-form,.sample-form{grid-template-columns:1fr}}
   `],
 })
 export class M19Page implements OnInit {
@@ -175,6 +219,7 @@ export class M19Page implements OnInit {
   }
 
   createSample(): void {
+    if (this.loading) return;
     const trip = this.trips.find((item) => item.tripId === this.sampleDraft.tripId);
     if (!trip || !this.sampleDraft.grade.trim()) return;
     this.loading = true; this.error = ''; this.message = '';
@@ -199,6 +244,7 @@ export class M19Page implements OnInit {
   }
 
   createDispute(): void {
+    if (this.loading) return;
     const sample = this.samples.find((row) => row.sampleId === this.disputeDraft.sampleId);
     if (!sample || !this.disputeDraft.description.trim()) return;
     this.loading = true; this.error = ''; this.message = '';

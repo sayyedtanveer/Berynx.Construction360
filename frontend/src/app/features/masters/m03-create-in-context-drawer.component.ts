@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, of } from 'rxjs';
+import { IconComponent } from '../../shared/ui/icon.component';
+import { ModalDialogDirective } from '../../shared/ui/modal-dialog.directive';
 import { ApiClient } from '../../core/api/api-client.service';
 
 export type M03ContextResource = 'customer' | 'site' | 'contact' | 'supplier' | 'product';
@@ -77,7 +79,7 @@ const RESOURCE_CONFIG: Record<M03ContextResource, {
     title: 'Product',
     endpoint: '/m03/products',
     fields: [
-      { key: 'code', label: 'Product code', required: true },
+      { key: 'code', label: 'Product code (generated if blank)' },
       { key: 'name', label: 'Product name', required: true },
       { key: 'category', label: 'Category', required: true },
       { key: 'hsnCode', label: 'HSN code', required: true },
@@ -92,18 +94,18 @@ const RESOURCE_CONFIG: Record<M03ContextResource, {
 @Component({
   selector: 'app-m03-create-in-context-drawer',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, IconComponent, ModalDialogDirective],
   template: `
     @if (open) {
-      <div class="backdrop" (click)="close()" aria-hidden="true"></div>
-      <aside class="drawer" role="dialog" aria-modal="true" [attr.aria-label]="'Create ' + config.title">
+      <dialog appModal class="drawer" [attr.aria-label]="'Create ' + config.title"
+        (cancel)="$event.preventDefault(); close()" (dismiss)="close()">
         <header>
           <h2>Create {{ config.title }}</h2>
-          <button type="button" class="close" (click)="close()" aria-label="Close">×</button>
+          <button type="button" class="crystal-icon-button" (click)="close()" aria-label="Close"><app-icon name="close" /></button>
         </header>
         <p class="hint">The parent form remains open. The new record will be selected after it is saved.</p>
         @if (error) { <p role="alert" class="error">{{ error }}</p> }
-        <form (ngSubmit)="save()">
+        <form #masterForm="ngForm" (ngSubmit)="masterForm.valid && save()">
           @for (field of config.fields; track field.key) {
             @if (field.type === 'checkbox') {
               <label class="check-field">
@@ -130,31 +132,29 @@ const RESOURCE_CONFIG: Record<M03ContextResource, {
           }
           <footer>
             <button type="button" class="secondary" (click)="close()">Cancel</button>
-            <button type="submit" [disabled]="saving">{{ saving ? 'Saving…' : 'Save and select' }}</button>
+            <button type="submit" [disabled]="saving || masterForm.invalid">{{ saving ? 'Saving…' : 'Save and select' }}</button>
           </footer>
         </form>
-      </aside>
+      </dialog>
     }
   `,
   styles: `
     :host { display: contents; }
-    .backdrop { background: rgb(15 24 22 / 42%); inset: 0; position: fixed; z-index: 20; }
-    .drawer { background: var(--surface, white); box-shadow: 0 1rem 3rem rgb(0 0 0 / 20%); height: 100dvh; inset: 0 0 0 auto; max-width: 32rem; overflow-y: auto; padding: 1.5rem; position: fixed; width: min(100%, 32rem); z-index: 21; }
-    header, footer { align-items: center; display: flex; gap: .75rem; justify-content: space-between; }
-    h2 { margin: 0; }
-    .hint { color: var(--muted); line-height: 1.5; }
-    form { display: grid; gap: 1rem; }
-    label { display: grid; font-weight: 650; gap: .4rem; }
-    input { background: var(--surface, white); border: 1px solid var(--border); border-radius: .55rem; color: var(--text); font: inherit; min-height: 2.7rem; padding: .55rem .7rem; }
-    select { background: var(--surface, white); border: 1px solid var(--border); border-radius: .55rem; color: var(--text); font: inherit; min-height: 2.7rem; padding: .55rem .7rem; }
-    textarea { background: var(--surface, white); border: 1px solid var(--border); border-radius: .55rem; color: var(--text); font: inherit; min-height: 6rem; padding: .55rem .7rem; }
-    .check-field { align-items: center; display: flex; gap: .6rem; }
-    button { background: var(--accent); border: 1px solid var(--accent); border-radius: .55rem; color: white; cursor: pointer; font: inherit; font-weight: 650; min-height: 2.7rem; padding: .5rem .9rem; }
-    button:disabled { cursor: wait; opacity: .65; }
-    button.secondary, button.close { background: transparent; color: var(--accent); }
-    button.close { border: 0; font-size: 1.5rem; min-height: 2rem; padding: .25rem .5rem; }
-    .error { background: #fff1ed; border-radius: .5rem; color: #8a2d19; padding: .75rem; }
-    footer { justify-content: end; margin-top: .5rem; }
+    .drawer {
+      background: var(--surface); border: 0; box-sizing: border-box; box-shadow: var(--shadow-xl);
+      color: inherit; height: 100dvh; inset: 0 0 0 auto; margin: 0 0 0 auto; max-height: none; max-width: none;
+      overflow-y: auto; overscroll-behavior: contain; padding: var(--page-padding);
+      position: fixed; width: min(100%, 32rem);
+    }
+    .drawer::backdrop { background: var(--overlay); }
+    header, footer { align-items: center; display: flex; gap: var(--space-3); justify-content: space-between; }
+    header { position: sticky; top: 0; background: var(--surface); padding-block: var(--space-2); border-bottom: 1px solid var(--border-default); }
+    .hint { color: var(--text-secondary); margin-block: var(--space-3); }
+    form { display: grid; gap: var(--space-4); }
+    label { display: grid; gap: var(--space-1); }
+    .check-field { align-items: center; display: flex; gap: var(--space-2); }
+    .error { background: var(--danger-light); border-radius: var(--radius-md); color: var(--danger); padding: var(--space-3); }
+    footer { justify-content: end; margin-top: var(--space-2); }
   `,
 })
 export class M03CreateInContextDrawerComponent {
@@ -184,6 +184,7 @@ export class M03CreateInContextDrawerComponent {
         version: 0,
       });
     } else if (this.resource === 'product') {
+      payload['qualityReference'] ??= '';
       Object.assign(payload, {
         version: 0,
       });
@@ -208,13 +209,23 @@ export class M03CreateInContextDrawerComponent {
     ).subscribe((response) => {
       this.saving = false;
       if (failed || !response || typeof response !== 'object') return;
-      this.created.emit(response as Record<string, unknown>);
+      const selected = { ...response };
+      // Creation may return only the new party ID and version.
+      if (this.resource === 'customer' || this.resource === 'supplier') {
+        selected['legalName'] ??= payload['legalName'];
+        selected['stateCode'] ??= payload['stateCode'];
+      } else if (this.resource === 'contact') {
+        selected['name'] ??= payload['name'];
+      }
+      this.created.emit(selected);
       this.values = {};
       this.close();
     });
   }
 
   close(): void {
+    if (this.saving) return;
+    this.values = {};
     this.open = false;
     this.error = '';
     this.closed.emit();

@@ -67,3 +67,36 @@ public sealed record M07SupplierPaymentPosting(
 public sealed record M07SupplierPaymentAllocationSource(
     Guid? SupplierInvoiceId,
     decimal Amount);
+
+public sealed record M07PurchaseOrderLineWrite(
+    Guid ProductId, Guid? SourceSalesOrderLineId, decimal Quantity, decimal Rate,
+    Guid? SupplierOfferId = null, long? SupplierOfferVersion = null, string? SupplierRateOverrideReason = null);
+
+public sealed record M07PurchaseOrderChargeWrite(string Description, decimal Amount, decimal GstPercent);
+
+public sealed record M07PurchaseOrderWrite(
+    string IdempotencyKey, Guid BranchId, Guid SupplierPartyId, Guid? SourceSalesOrderId,
+    Guid? SiteId, DateOnly OrderDate, DateOnly? ExpectedDate, string PaymentTerms,
+    string DeliveryTerms, string? Notes, M07PurchaseOrderLineWrite[] Lines,
+    M07PurchaseOrderChargeWrite[] Charges);
+
+public sealed record M07ReceiptToleranceWrite(long Version, decimal SteelPercent, decimal CementPercent);
+
+public sealed record M07VersionWrite(long Version, string? Reason);
+
+public sealed record M07ReceiptLineWrite(
+    Guid PurchaseOrderLineId, decimal ReceivedQuantity, decimal DamagedQuantity,
+    decimal ShortQuantity, string? ExceptionReason, string? LotOrHeatNumber,
+    string? ManufacturerName, string? MtcReference);
+
+public sealed record M07GoodsReceiptWrite(
+    string IdempotencyKey, DateOnly ReceiptDate, string? VehicleNumber, string? DriverName,
+    string? WeighbridgeSlipNumber, decimal? GrossWeight, decimal? TareWeight,
+    string? AttachmentReference, string? Remarks, M07ReceiptLineWrite[] Lines, DirectSiteReceiptWrite? DirectSite = null);
+
+public sealed record DirectSiteReceiptWrite(Guid TripId, string SupplierDeliveryReference);
+
+public interface IDirectSiteReceiptOptions
+{
+    Task<Berynx.Application.Common.ApplicationResult> ListDirectSiteReceiptOptions(Guid actorId, Guid orderId, CancellationToken ct);
+}

@@ -2,6 +2,10 @@
 
 **Requirements baseline:** `docs/requirements/BRD_v2.2.md` remains authoritative and unchanged. The additive v2.3 addendum has product-owner approval for DIF-P1-01 through DIF-P1-06 as Phase 1 implementation scope. DIF-P2 through DIF-P5 are approved for planning only and are not implementation scope.
 
+**11 December 2026 owner instruction.** The owner authorized sequential implementation of the approved Phase 2–5 scope, with migration and provider work subject to the approved operational workflows and existing data protection. The assignment expressly retains phase gates. The master BRD requires Phase 1 acceptance before E2-01, which remains the first Phase 2 epic. See the [entry-gate checkpoint](progress/PHASE-1-CHECKPOINT.md#phase-25-assignment-entry-gate--11-december-2026) for current evidence and the next executable dependency. Separately proposed scope still follows its recorded product decisions.
+
+Resume the approved Phase 1 work from the [active implementation checkpoint](progress/PHASE-1-CHECKPOINT.md#active-phase-mode-checkpoint--10-december-2026), [requirement register](audits/PHASE-1-REQUIREMENT-COVERAGE.md#current-closure-baselines) and [acceptance runbook](audits/PHASE-1-FINALIZATION-CHECKPOINT.md#owner-phase-1-uat-runbook).
+
 ## Gate 0 — First agent task: project scaffolding ONLY
 1. Inspect repository, complete BRD and AGENTS instructions, and local versions of dotnet, Node and Angular tooling.
 2. Create `backend/` with buildable ASP.NET Core Web API and separate Domain/Application/Infrastructure projects, plus tests.
@@ -19,17 +23,17 @@
 
 ## Permanent user-approved module workflow — all modules in Phases 1–5
 
-Follow the workflow in [`AGENTS.md`](../AGENTS.md). Live database synchronization, database-dependent integration tests, and prior-module commits/pushes are **not prerequisites for beginning or implementing another assigned module**. The user manually executes SQL, verifies live databases and performs all Git finalization. Never automatically connect to or modify PostgreSQL, execute SQL, or commit/merge/push.
+Follow the workflow in [`AGENTS.md`](../AGENTS.md). Continue independent implementation when database or deployment work is gated. Read-only schema comparison and authorized non-production application verification use the existing `berynx_construction_dev` instance. Reuse a separately authorized disposable target for schema-managing integration tests. ADR-009 reserves migration execution for the owner or the agent acting with explicit authorization for the exact reviewed SQL and verified backup. The owner performs Git finalization.
 
 1. Read the applicable BRD, current source, relevant module guides, dependencies and decisions.
 2. Implement the assigned module end-to-end in backend, frontend and business rules, reusing existing architecture and contracts.
 3. Generate and review EF Core migrations and model diffs.
-4. Generate PostgreSQL SQL for new tables, alterations, indexes, constraints, required seeds and verification; generate separate guarded rollback SQL. Do not execute these scripts.
+4. Generate PostgreSQL deployment and verification SQL for model changes and required seeds. Prepare separate guarded rollback SQL. Follow ADR-009 before any deployment and verify the resulting migration head and schema.
 5. Run available .NET Release build, NUnit unit tests, Angular production build/tests, applicable static checks and `git diff --check`. Fix confirmed non-database failures and rerun affected checks.
 6. Mark database-dependent integration tests **PENDING** if the disposable PostgreSQL test database is unavailable; do not claim they passed.
 7. Update the module guide and plan with acceptance coverage, migration IDs, exact SQL paths/manual execution order, test results and limitations.
 8. Review security, tenant isolation, secrets, generated outputs and unrelated work; preserve all existing changes.
-9. Report evidence and stop at the assigned module boundary; do not automatically begin the next module.
+9. Report evidence at the assigned module boundary. In explicitly authorized Phase Mode, continue within the approved phase in dependency order.
 
 Application startup must not call `Database.Migrate`, `EnsureCreated` or execute DDL. Do not use `dotnet ef database update`. Follow [`database/README.md`](../database/README.md) for SQL artifact expectations and owner-run execution order. Report external-provider and pilot/UAT evidence separately; do not claim production approval without evidence.
 
@@ -43,7 +47,7 @@ Application startup must not call `Database.Migrate`, `EnsureCreated` or execute
 - Module documentation is current.
 - SQL paths and manual execution order are provided for the owner.
 - No unverified claims of successful builds/testing or provider/UAT/production approval.
-- Do not execute SQL or perform Git finalization; stop before the next module.
+- Record deployment authorization, actual migration state and signed-in verification status. Follow the active Module Mode or Phase Mode boundary in `AGENTS.md`.
 
 ## P1-M01 implementation review
 
@@ -134,3 +138,14 @@ M08/M09 authorized no-OTP evidence review and persisted challan gates, M12 effec
 ## Current implementation evidence — 2026-11-27
 
 M19 has a new **PARTIAL** tenant-scoped source implementation, UI, additive migration and SQL package. The detailed acceptance disposition and blockers are in `docs/modules/P1-M19.md` and `docs/progress/PHASE-1-CHECKPOINT.md`. This does not close the M10–M12, M17 or M18 release blockers and does not implement any of DIF-P1-01..06. Phase 1 remains NOT READY FOR UAT; database-dependent tests are PENDING.
+## v2.3 read-only pilot checkpoint — 2026-12-09
+
+Order 360 and delivery reconciliation have opt-in source implementations. Their PostgreSQL and pilot acceptance remain pending. The sequence stops at the supplier-invoice and attributable-cost prerequisite for Profit Leakage Control. See [the six-item checkpoint and verification order](modules/P1-V2.3-DIFFERENTIATORS.md).
+
+## Approved Phase 1 execution · 10 December 2026
+
+Use [the execution register](audits/PHASE-1-REQUIREMENT-COVERAGE.md#current-execution-register--10-december-2026) and [finalization checkpoint](audits/PHASE-1-FINALIZATION-CHECKPOINT.md) to resume implementation and acceptance. Current source includes all six approved v2.3 pilot slices at varying depth, as recorded in the module checkpoint. Their approved sequence and acceptance criteria still apply. Stabilize M01–M03 and ordinary commercial workflows, finish baseline supplier settlement and GST tie-outs with approved accounting configuration, then verify the owner projections and remaining differentiator scope. Continue independent technical defects and current persistence checks where authorized.
+
+The owner approved implementation and end-to-end testing of the corrected v2.4.1 scope. The [decision package](decisions.md#v241-scope-and-operating-decisions) records commercial, finance and operating inputs still required. The existing Phase 2–5 mapping remains authoritative.
+
+**Supplier settlement follow-up.** M07 now supports approved bank/cash settlement, configured withholding, gross bill allocation, retained advances, later application and independent reversal on the existing accounting engine. The isolated PostgreSQL migration rehearsal and current acceptance evidence are in the [Phase 1 checkpoint](audits/PHASE-1-FINALIZATION-CHECKPOINT.md#supplier-settlement-and-gst-follow-up--10-december-2026). Resume ordinary supplier statements and export, remaining GST filing/tie-out work and owner UAT with approved tenant configuration. The [direct-supply checkpoint](audits/PHASE-1-FINALIZATION-CHECKPOINT.md#direct-supply-rehearsal--10-december-2026) records the approved delivery increment. Pilot-specific financial and operational sign-off remain open.

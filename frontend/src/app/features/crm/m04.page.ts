@@ -1,26 +1,30 @@
+import { linkedRecordId } from '../../core/layout/linked-record';
+import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { M03CreateInContextDrawerComponent } from '../masters/m03-create-in-context-drawer.component';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiClient } from '../../core/api/api-client.service';
+import { GuidedWorkflowComponent } from '../../shared/ui/guided-workflow.component';
 
 type EnquiryResponse = { rows: any[]; total: number };
 
 @Component({
   selector: 'app-m04-page',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, M03CreateInContextDrawerComponent, GuidedWorkflowComponent],
   template: `
-    <main class="workspace">
+    <main class="workspace workroom">
       <header class="page-head">
-        <div><p class="eyebrow">SELL · M04 CRM</p><h1>Enquiries</h1><p class="muted">Capture, qualify and follow up customer demand.</p></div>
+        <div><h1>Enquiries</h1><p class="muted">Capture, qualify and follow up customer demand.</p></div>
         <button class="primary" type="button" (click)="openCreate()">＋ New enquiry</button>
       </header>
       <div class="toolbar">
-        <div class="tabs">
-          <button [class.active]="view() === 'list'" (click)="view.set('list')">List</button>
-          <button [class.active]="view() === 'kanban'" (click)="view.set('kanban')">Pipeline</button>
-          <button [class.active]="view() === 'followups'" (click)="loadFollowUps()">Follow-ups</button>
+        <div class="tabs crystal-tabs">
+          <button [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')">List</button>
+          <button [attr.aria-pressed]="view() === 'kanban'" (click)="view.set('kanban')">Pipeline</button>
+          <button [attr.aria-pressed]="view() === 'followups'" (click)="loadFollowUps()">Follow-ups</button>
         </div>
         <div class="filters" *ngIf="view() !== 'followups'">
           <input aria-label="Search enquiries" placeholder="Search number or notes" [(ngModel)]="search" (keyup.enter)="load()">
@@ -30,11 +34,11 @@ type EnquiryResponse = { rows: any[]; total: number };
           <button class="secondary" (click)="load()">Apply</button>
         </div>
       </div>
-      <p class="error" *ngIf="error()">{{ error() }}</p>
+      <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
       <p class="loading" *ngIf="loading()">Loading enquiries…</p>
-      <section class="table-wrap" *ngIf="view() === 'list' && !loading()">
+      <section class="table-wrap crystal-table-region" tabindex="0" role="region" aria-label="Results table" *ngIf="view() === 'list' && !loading()">
         <table>
-          <thead><tr><th>Enquiry</th><th>Customer / contact</th><th>Owner</th><th>Status</th><th>Next action</th><th>Value</th></tr></thead>
+          <thead><tr><th scope="col">Enquiry</th><th scope="col">Customer / contact</th><th scope="col">Owner</th><th scope="col">Status</th><th scope="col">Next action</th><th scope="col" class="numeric">Value</th></tr></thead>
           <tbody>
             <tr *ngFor="let row of rows()" (click)="openDetail(row)">
               <td><strong>{{ row.number }}</strong><small>{{ row.source }} · {{ row.createdAt | date:'mediumDate' }}</small></td>
@@ -42,7 +46,7 @@ type EnquiryResponse = { rows: any[]; total: number };
               <td>{{ row.ownerUserId | slice:0:8 }}</td>
               <td><span class="chip" [attr.data-status]="row.status">{{ row.status }}</span></td>
               <td>{{ row.nextActionAt | date:'medium' }}</td>
-              <td>{{ row.expectedValue == null ? '—' : (row.expectedValue | currency:'INR':'symbol':'1.0-2') }}</td>
+              <td class="numeric">{{ row.expectedValue == null ? '—' : (row.expectedValue | currency:'INR':'symbol':'1.0-2') }}</td>
             </tr>
           </tbody>
         </table>
@@ -57,26 +61,35 @@ type EnquiryResponse = { rows: any[]; total: number };
           </button>
         </article>
       </section>
-      <section class="table-wrap" *ngIf="view() === 'followups'">
+      <section class="table-wrap crystal-table-region" tabindex="0" role="region" aria-label="Results table" *ngIf="view() === 'followups'">
         <div class="followup-filters">
           <button class="secondary" *ngFor="let bucket of buckets" [class.selected]="followupBucket === bucket" (click)="followupBucket=bucket; loadFollowUps()">{{ bucket }}</button>
         </div>
-        <table><thead><tr><th>Enquiry</th><th>Customer</th><th>Action</th><th>Due</th><th>Status</th></tr></thead>
+        <table><thead><tr><th scope="col">Enquiry</th><th scope="col">Customer</th><th scope="col">Action</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
           <tbody><tr *ngFor="let item of followups()"><td><a href="#" (click)="$event.preventDefault(); openDetail({enquiryId:item.enquiryId})">{{ item.number }}</a></td><td>{{ customerName(item.customerPartyId) }}</td><td>{{ item.action }}</td><td>{{ item.dueAt | date:'medium' }}</td><td>{{ item.status }} <button *ngIf="item.status !== 'Lost' && item.status !== 'Won'" class="secondary compact" (click)="completeFollowUp(item)">Complete</button></td></tr></tbody>
         </table>
         <div class="empty" *ngIf="!followups().length">No {{ followupBucket.toLowerCase() }} follow-ups.</div>
       </section>
       <div class="backdrop" *ngIf="creating()" (click)="creating.set(false)"></div>
       <aside class="drawer" *ngIf="creating()" aria-label="New enquiry form">
-        <header><div><p class="eyebrow">QUICK CAPTURE</p><h2>New enquiry</h2></div><button class="icon" (click)="creating.set(false)" aria-label="Close">×</button></header>
+        <header><div><h2>New enquiry</h2></div><button class="icon" (click)="creating.set(false)" aria-label="Close">×</button></header>
+        <app-guided-workflow
+          [nextStep]="!draft.customerPartyId ? 'Choose or create the customer.'
+            : !draft.productId || !(draft.quantity > 0) ? 'Enter the requested product and quantity.'
+            : !draft.nextActionAt || !draft.notes ? 'Record the follow-up and notes.'
+            : 'Review and save the enquiry.'"
+          help="Open the saved enquiry to create a quotation using its customer and product details." />
         <form (ngSubmit)="create()">
           <label>Source<select name="source" [(ngModel)]="draft.source"><option *ngFor="let source of sources" [value]="source">{{ source }}</option></select></label>
           <label>Customer<select name="customer" [(ngModel)]="draft.customerPartyId" (change)="customerChanged()"><option value="">Select customer</option><option *ngFor="let customer of customers()" [value]="customer.partyId">{{ customer.tradeName || customer.legalName }}</option></select></label>
+          <button type="button" class="secondary" (click)="creatingMaster.set('customer')">New customer</button>
           <label>Contact<select name="contact" [(ngModel)]="draft.contactId"><option value="">Select contact (optional)</option><option *ngFor="let contact of customerContacts()" [value]="contact.contactId">{{ contact.name }}</option></select></label>
           <label>Site<select name="site" [(ngModel)]="draft.siteId" (change)="siteChanged()"><option value="">Select site (optional)</option><option *ngFor="let site of customerSites()" [value]="site.siteId">{{ site.name }}</option></select></label>
+          <button type="button" class="secondary" [disabled]="!draft.customerPartyId" (click)="creatingMaster.set('site')">New site</button>
           <label>Product<select name="product" [(ngModel)]="draft.productId" (change)="productChanged()"><option value="">Select product</option><option *ngFor="let product of products()" [value]="product.productId">{{ product.name }} · {{ product.baseUnitCode }}</option></select></label>
+          <button type="button" class="secondary" (click)="creatingMaster.set('product')">New product</button>
           <ng-container *ngIf="selectedProduct()?.category === 'RMC'">
-            <p class="notice">Specify RMC mix requirements from an approved M03 rate card.</p>
+            <p class="notice">Choose the RMC mix requirements from an approved rate card.</p>
             <label>RMC grade<select name="rmcGrade" [(ngModel)]="draft.rmcGrade" (change)="rmcGradeChanged()"><option value="">Select grade</option><option *ngFor="let grade of rmcGrades()" [value]="grade">{{ grade }}</option></select></label>
             <label>Slump band<select name="rmcSlump" [(ngModel)]="draft.rmcSlumpBand"><option value="">Select slump band</option><option *ngFor="let value of rmcValues('slumpBand')" [value]="value">{{ value }}</option></select></label>
             <label>Admixture<select name="rmcAdmixture" [(ngModel)]="draft.rmcAdmixtureCode"><option value="">Select admixture</option><option *ngFor="let value of rmcValues('admixtureCode')" [value]="value">{{ value }}</option></select></label>
@@ -87,10 +100,15 @@ type EnquiryResponse = { rows: any[]; total: number };
           <label>Required by<input name="requiredBy" type="date" [(ngModel)]="draft.requiredBy"></label>
           <label>Next follow-up<input name="nextActionAt" type="datetime-local" [(ngModel)]="draft.nextActionAt" required></label>
           <label>Enquiry notes<textarea name="notes" [(ngModel)]="draft.notes" maxlength="4000" required></textarea></label>
-          <p class="error" *ngIf="error()">{{ error() }}</p>
+          <p class="error" role="alert" *ngIf="error()">{{ error() }}</p>
           <footer><button type="button" class="secondary" (click)="creating.set(false)">Cancel</button><button class="primary" type="submit" [disabled]="saving()">Save enquiry</button></footer>
         </form>
       </aside>
+      @if (creating() && creatingMaster(); as resource) {
+        <app-m03-create-in-context-drawer [open]="true" [resource]="resource"
+          [context]="resource === 'site' ? {customerPartyId: draft.customerPartyId} : {}"
+          (created)="selectCreatedMaster($event)" (closed)="creatingMaster.set(null)" />
+      }
       <div class="backdrop" *ngIf="selected()" (click)="selected.set(null)"></div>
       <aside class="drawer detail" *ngIf="selected()" aria-label="Enquiry details">
         <header><div><p class="eyebrow">{{ selected()?.enquiry?.number }}</p><h2>{{ customerName(selected()?.enquiry?.customerPartyId) }}</h2></div><button class="icon" (click)="selected.set(null)" aria-label="Close">×</button></header>
@@ -127,7 +145,60 @@ type EnquiryResponse = { rows: any[]; total: number };
     </main>
   `,
   styles: [`
-    :host{display:block;color:#252422}.workspace{padding:28px 32px 48px;background:#f6f2ed;min-height:100%;font-family:Inter,Arial,sans-serif}.page-head{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:24px}.eyebrow{font-size:11px;letter-spacing:.14em;font-weight:700;color:#9d573b;margin:0 0 7px}.page-head h1,.drawer h2{margin:0;font-size:28px;letter-spacing:-.03em}.muted,small{color:#77736e}.toolbar{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:16px}.tabs,.filters,.followup-filters{display:flex;gap:8px;align-items:center}.tabs button{border:0;background:transparent;color:#68635f;padding:10px 14px;border-bottom:2px solid transparent}.tabs button.active{color:#292622;border-color:#9d573b;font-weight:700}.filters input,.filters select,.drawer input,.drawer select,.drawer textarea{border:1px solid #d9d1c9;border-radius:7px;background:#fff;padding:10px 12px;color:#252422;min-width:145px}.filters input{width:230px}.primary,.secondary,.icon{border-radius:7px;padding:10px 14px;font-weight:650;cursor:pointer}.primary{border:1px solid #89452f;background:#914b34;color:white}.secondary{border:1px solid #d6ccc3;background:#fff;color:#393531}.primary:disabled{opacity:.55}.table-wrap{background:#fff;border:1px solid #e3ddd7;border-radius:10px;overflow:auto}table{width:100%;border-collapse:collapse;min-width:760px}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#77736e;background:#faf8f6;padding:13px 16px;border-bottom:1px solid #e8e2dc}td{padding:14px 16px;border-bottom:1px solid #eee9e4;font-size:13px}tbody tr{cursor:pointer}tbody tr:hover{background:#fbf7f2}td small{display:block;margin-top:5px}.chip{display:inline-block;border-radius:999px;background:#f1e8df;padding:5px 9px;font-size:11px;font-weight:700}.chip[data-status="Lost"]{background:#f5e5e3;color:#8d3e37}.chip[data-status="Won"]{background:#e2efe5;color:#28603a}.pager{display:flex;gap:12px;align-items:center;justify-content:flex-end;padding:12px 16px}.pager span{margin-right:auto;color:#777}.empty,.loading{padding:28px;text-align:center;color:#777}.error{color:#9c3028}.kanban{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:12px;overflow:auto}.lane{background:#eee9e4;border-radius:10px;padding:12px;min-height:280px}.lane header{display:flex;justify-content:space-between;font-size:12px;font-weight:700;padding:4px 3px 12px}.card{width:100%;display:grid;text-align:left;gap:8px;border:1px solid #e3ddd7;background:#fff;border-radius:8px;padding:12px;margin-bottom:9px;cursor:pointer}.card small{color:#777}.followup-filters{padding:12px}.followup-filters .selected{border-color:#914b34;color:#914b34}.backdrop{position:fixed;inset:0;background:#1f1b1880;z-index:20}.drawer{position:fixed;right:0;top:0;bottom:0;z-index:21;width:min(500px,100vw);background:#f9f6f2;box-shadow:-10px 0 35px #0002;padding:24px;overflow:auto}.drawer header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px}.drawer form{display:grid;gap:13px}.drawer label{display:grid;gap:6px;font-size:12px;font-weight:650;color:#605b55}.drawer input,.drawer select,.drawer textarea{width:100%;box-sizing:border-box;font:inherit;font-weight:400}.drawer textarea{min-height:70px;resize:vertical}.drawer footer{display:flex;justify-content:flex-end;gap:8px;margin:8px 0}.icon{background:transparent;border:0;font-size:24px;padding:0 5px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.detail{width:min(560px,100vw)}.status-line{display:flex;gap:12px;align-items:center;margin:15px 0}.detail h3{font-size:14px;margin:24px 0 10px;border-bottom:1px solid #e2d9d0;padding-bottom:7px}.actions{display:grid;gap:10px;margin:20px 0}.timeline{padding:12px 0;border-bottom:1px solid #e3ddd7}.timeline small{float:right}.timeline p{margin:8px 0;color:#615d58}@media(max-width:800px){.workspace{padding:20px 14px}.page-head{align-items:flex-start}.toolbar{align-items:flex-start;flex-direction:column}.filters{width:100%;flex-wrap:wrap}.filters input{flex:1;min-width:190px}.kanban{grid-template-columns:repeat(6,200px)}}
+    :host{display:block;color:var(--text-primary)}
+    .workspace{min-height:100%;}
+    .page-head{display:flex;justify-content:space-between;align-items:center;gap:var(--space-5);margin-bottom:var(--space-6)}
+    .eyebrow{font-size:var(--font-size-xs);letter-spacing:.14em;font-weight:700;color:var(--brand);margin:0 0 var(--space-2)}
+    .page-head h1,.drawer h2{margin:0;font-size:var(--font-page-title);letter-spacing:-.03em}
+    .muted{color:var(--text-secondary)}
+    .toolbar{display:flex;justify-content:space-between;gap:var(--space-4);align-items:center;margin-bottom:var(--space-4)}
+    .tabs,.filters,.followup-filters{display:flex;gap:var(--space-2);align-items:center}
+    .filters :is(input,select),.drawer :is(input,select,textarea){border:1px solid var(--control-border);border-radius:var(--radius-md);background:var(--surface-raised);padding:var(--space-3);color:var(--text-primary);min-width:min(100%, 8rem)}
+    .filters input{width:230px}
+    .primary,.secondary,.icon{padding:var(--space-3);font-weight:650;cursor:pointer}
+    .primary{border:1px solid var(--brand);background:var(--copper-action);color:var(--text-inverse)}
+    .secondary{border:1px solid var(--border-default);background:var(--surface-raised);color:var(--text-primary)}
+    .primary:disabled{opacity:.55}
+    table{min-width:760px}
+    th,td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border-default)}
+    th{text-align:left;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);background:var(--surface-hover)}
+    tbody tr{cursor:pointer}
+    td small{display:block;margin-top:5px}
+    .chip{display:inline-block;border-radius:var(--radius-full);background:var(--surface-hover);padding:5px var(--space-2);font-size:var(--font-size-xs);font-weight:700}
+    .chip[data-status="Lost"]{background:var(--danger-light);color:var(--danger)}
+    .chip[data-status="Won"]{background:var(--success-light);color:var(--success)}
+    .pager{display:flex;gap:var(--space-3);align-items:center;justify-content:flex-end;padding:var(--space-3) var(--space-4)}
+    .pager span{margin-right:auto;color:var(--text-primary)}
+    .empty,.loading{padding:var(--space-8);text-align:center;color:var(--text-secondary)}
+    .error{color:var(--danger)}
+    .kanban{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:var(--space-3);overflow:auto}
+    .lane{background:var(--surface-hover);border-radius:var(--radius-lg);padding:var(--space-3);min-height:280px}
+    .lane header{display:flex;justify-content:space-between;font-size:var(--font-size-xs);font-weight:700;padding:var(--space-1) 3px var(--space-3)}
+    .card{width:100%;display:grid;text-align:left;gap:var(--space-2);border:1px solid var(--border-default);background:var(--surface-raised);border-radius:var(--radius-lg);padding:var(--space-3);margin-bottom:var(--space-2);cursor:pointer}
+    .followup-filters{padding:var(--space-3)}
+    .followup-filters .selected{border-color:var(--control-border);color:var(--text-primary)}
+    .drawer{position:fixed;right:0;top:0;bottom:0;z-index:var(--z-modal);width:min(500px,100vw);background:var(--surface-hover);box-shadow:var(--shadow-md);padding:var(--space-6);overflow:auto}
+    .drawer header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:var(--space-4)}
+    .drawer form{display:grid;gap:var(--space-3)}
+    .drawer label{display:grid;gap:var(--space-2);font-size:var(--font-size-xs);font-weight:650;color:var(--text-primary)}
+    .drawer :is(input,select,textarea){width:100%;font:inherit;font-weight:400}
+    .drawer textarea{min-height:70px;resize:vertical}
+    .drawer footer{display:flex;justify-content:flex-end;gap:var(--space-2);margin:var(--space-2) 0}
+    .icon{border-radius:var(--radius-md);background:transparent;border:0;font-size:var(--font-size-3xl);padding:0 5px}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+    .detail{width:min(560px,100vw)}
+    .status-line{display:flex;gap:var(--space-3);align-items:center;margin:var(--space-4) 0}
+    .detail h3{font-size:var(--font-size-base);margin:var(--space-6) 0 var(--space-3);border-bottom:1px solid var(--border-default);padding-bottom:7px}
+    .actions{display:grid;gap:var(--space-3);margin:var(--space-5) 0}
+    .timeline{padding:var(--space-3) 0;border-bottom:1px solid var(--border-default)}
+    .timeline small{float:right}
+    .timeline p{margin:var(--space-2) 0;color:var(--text-primary)}
+    @media(max-width:800px){.page-head{align-items:flex-start}
+    .toolbar{align-items:flex-start;flex-direction:column}
+    .filters{width:100%}
+    .filters input{flex:1}
+    .kanban{grid-template-columns:repeat(6,200px)}}
+    .backdrop{position:fixed;inset:0;background:var(--overlay);z-index:var(--z-modal-backdrop)}
   `],
 })
 export class M04Page implements OnInit {
@@ -163,12 +234,16 @@ export class M04Page implements OnInit {
   draft: any = this.emptyDraft();
   activity: any = { kind: 'Call', channel: 'Phone', outcome: '', notes: '', nextActionAt: '', nextAction: 'Call' };
 
+  private readonly route = inject(ActivatedRoute, { optional: true });
+
   ngOnInit(): void {
     this.load();
+    const record = linkedRecordId(this.route);
+    if (record) this.openDetail({ enquiryId: record });
     this.api.get<any[]>('/m03/parties?role=Customer').subscribe({ next: (rows) => this.customers.set(rows), error: () => this.error.set('Customer lookup is unavailable.') });
     this.api.get<any[]>('/m03/contacts').subscribe({ next: (rows) => this.contacts.set(rows), error: () => undefined });
     this.api.get<any[]>('/m03/sites').subscribe({ next: (rows) => this.sites.set(rows), error: () => undefined });
-    this.api.get<any[]>('/m03/products').subscribe({ next: (rows) => this.products.set(rows), error: () => undefined });
+    this.api.get<any[]>('/m03/products?includeInactive=false').subscribe({ next: (rows) => this.products.set(rows), error: () => undefined });
   }
 
   load(): void {
@@ -197,6 +272,26 @@ export class M04Page implements OnInit {
   productName(id: string): string { return this.products().find((x) => x.productId === id)?.name ?? id; }
   customerContacts(): any[] { return this.contacts().filter((x) => x.partyId === this.draft.customerPartyId); }
   customerSites(): any[] { return this.sites().filter((x) => x.customerPartyId === this.draft.customerPartyId); }
+  readonly creatingMaster = signal<'customer' | 'site' | 'product' | null>(null);
+  selectCreatedMaster(row: Record<string, unknown>): void {
+    switch (this.creatingMaster()) {
+      case 'customer':
+        this.customers.update(rows => [...rows, row]);
+        this.draft.customerPartyId = String(row['partyId']);
+        this.customerChanged();
+        break;
+      case 'site':
+        this.sites.update(rows => [...rows, row]);
+        this.draft.siteId = String(row['siteId']);
+        this.siteChanged();
+        break;
+      case 'product':
+        this.products.update(rows => [...rows, row]);
+        this.draft.productId = String(row['productId']);
+        this.productChanged();
+        break;
+    }
+  }
   customerChanged(): void { this.draft.contactId = ''; this.draft.siteId = ''; this.draft.branchId = ''; }
   siteChanged(): void { const site = this.customerSites().find((x) => x.siteId === this.draft.siteId); this.draft.branchId = site?.branchId ?? ''; }
   productChanged(): void {
@@ -230,6 +325,7 @@ export class M04Page implements OnInit {
   }
 
   create(): void {
+    if (this.saving()) return;
     if (!this.draft.productId || !this.draft.unitCode || !this.draft.nextActionAt) { this.error.set('Select a product, unit and follow-up time.'); return; }
     this.saving.set(true); this.error.set('');
     const body = {

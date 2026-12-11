@@ -36,10 +36,11 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
       line-height: var(--line-height-normal);
       color: var(--text-heading);
       background: var(--surface);
-      border: 1px solid var(--border-default);
+      background-image: var(--glass-opaque);
+      box-shadow: var(--glass-control-shadow);
+      border: 1px solid var(--control-border);
       border-radius: var(--radius-md);
-      transition: all var(--transition-fast);
-      outline: none;
+      transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
     }
 
     input::placeholder {
@@ -52,17 +53,17 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
     input:focus {
       border-color: var(--primary-copper);
-      box-shadow: 0 0 0 3px rgba(196, 106, 54, 0.1);
+      box-shadow: 0 0 0 3px var(--surface-accent);
     }
 
     input:disabled {
-      background: var(--canvas);
+      background: var(--surface-disabled);
       color: var(--text-disabled);
       cursor: not-allowed;
     }
 
     input:readonly {
-      background: var(--canvas);
+      background: var(--surface-disabled);
     }
 
     input.input-error {
@@ -71,7 +72,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
     input.input-error:focus {
       border-color: var(--danger);
-      box-shadow: 0 0 0 3px rgba(194, 65, 48, 0.1);
+      box-shadow: 0 0 0 3px var(--danger-light);
     }
 
     input.input-sm {

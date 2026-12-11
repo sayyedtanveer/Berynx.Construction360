@@ -24,6 +24,9 @@ public interface IM02ApprovalEngine
     Task<Guid?> Submit(ApprovalSubmission submission, CancellationToken cancellationToken = default);
 }
 
+public sealed class M02NoEligibleApproverException()
+    : InvalidOperationException("No active approver has inbox permission for the request data scope.");
+
 public sealed record ApprovalSubmission(string EntityType, Guid SourceId, Guid? BranchId, Guid? PlantId,
     Guid? OwnerUserId,
     decimal Amount, decimal? DiscountPercent, decimal? MarginPercent, string? CreditStatus,
